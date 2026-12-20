@@ -1,53 +1,74 @@
 # Action: executeSql
 
-Executes an SQL query on the database
+Executes an SQL query on a database of the `DatabaseList` block of the configuration.
+
+| Web | Android | iOS |
+|:---:|:-------:|:---:|
+| ✅ | ✅ | ✅ |
+
+## Signature
 
 ```kotlin
-step("<step_id>", executeSql("<database_name_from_config>") {
-    sql = "SQL Query" // SQL query text
-    // or
-    sqlFile = "<file_name>.sql" // File with SQL query text (should be in resources/sql/)
-    resultAlias = "ResultStorageVar" // Optional. The result of the query execution will be stored in the storage under the specified name.
-})
+fun executeSql(databaseName: String, function: (ExecuteSqlAction.() -> Unit)? = null): ActionData
 ```
 
-### Usage example
+## Parameters
 
-In config:
+| Parameter | Required | Description |
+|-----------|:--------:|-------------|
+| `databaseName` | ✅ | Name of the database in the `DatabaseList` block of the configuration |
+| `sql` | one of two | Text of the SQL query; processed by the test storage placeholders |
+| `sqlFile` | one of two | Name of a file with the SQL query in the `sql/` directory of the resources |
+| `sqlFileParameter(param: String, value: String)` | ❌ | Substitutes the value into the `{param}` placeholder of the SQL file |
+| `resultAlias` | ❌ | Name of the variable of the test storage for the result of the query |
+
+## Usage example
+
+In the configuration:
 
 ```json
 {
   "DatabaseList": {
     "TestDatabase1": {
-      "url": "jdbc:postgresql://172.0.0.1:5432/test_db_1",
-      "username": "test_user",
-      "password": "test_password",
+      "url": "jdbc:postgresql://db_host_1:5432/db_1",
+      "username": "db_user_1",
+      "password": "db_password_1",
       "description": "Test database 1"
-    },
-    "TestDatabase2": {
-      "url": "jdbc:postgresql://172.0.0.1:5432/test_db_2",
-      "username": "test_user",
-      "password": "test_password",
-      "description": "Test database 2"
     }
   }
 }
 ```
 
-In test:
+In the test:
 
 ```kotlin
+// Reads a value and saves it to the test storage
 step("01", executeSql("TestDatabase1") {
-    sql = "SELECT id FROM user WHERE first_name = 'Alex';"
+    sql = "SELECT id FROM users WHERE login = 'alex';"
     resultAlias = "UserId"
 })
-// You can specify the text of the sql query directly in the test step
-step("02", executeSql("TestDatabase2") {
-    sql = "DELETE FROM documents WHERE user_id = '{UserId}';"
+
+// Uses the saved value in another query
+step("02", executeSql("TestDatabase1") {
+    sql = "DELETE FROM orders WHERE user_id = '{UserId}';"
 })
-// Or you can create a sql file in resources/sql directory and specify its name
-step("02", executeSql("TestDatabase2") {
-    sqlFile = "delete_doc_by_user_id.sql"
+
+// Runs a query from a file in resources/sql/ with a parameter
+step("03", executeSql("TestDatabase1") {
+    sqlFile = "delete_orders_by_user.sql"
     sqlFileParameter("user_id", "{UserId}")
 })
 ```
+
+## Notes
+
+- the query is executed as is, the result is not returned to the test except by `resultAlias`;
+- with `resultAlias` the value of the first column of the first row of the query result is saved to the test
+  storage, an empty result makes the step `BROKEN` with the message about the missing result;
+- the text of `sql` is processed by the test storage placeholders, a file with `sqlFile` is processed only by
+  the values of `sqlFileParameter`;
+- a connection is opened for every call with the `url`, `username` and `password` of the database from the
+  `DatabaseList` block; a database name that is not in the block makes the step `BROKEN`, a failed
+  connection makes the step `BROKEN` with the error of the JDBC driver;
+- the action is available on all platforms: it does not need a driver session and can be called before
+  `openBrowser` or `openApp`.
