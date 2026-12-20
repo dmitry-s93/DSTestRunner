@@ -14,7 +14,7 @@
  */
 
 plugins {
-    kotlin("jvm") version "2.1.0"
+    kotlin("jvm") version "2.4.21"
     application
 }
 
@@ -32,6 +32,7 @@ val httpClient5Version = "5.3.1"
 val postgresqlVersion = "42.7.3"
 val rgxgenVersion = "1.4"
 val exposedVersion = "0.54.0"
+val webpImageioVersion = "0.11.0"
 
 dependencies {
     // https://mvnrepository.com/artifact/org.seleniumhq.selenium/selenium-java
@@ -60,4 +61,6 @@ dependencies {
     implementation("org.jetbrains.exposed:exposed-jdbc:$exposedVersion")
     // https://mvnrepository.com/artifact/org.jetbrains.exposed/exposed-kotlin-datetime
     implementation("org.jetbrains.exposed:exposed-kotlin-datetime:$exposedVersion")
+    // https://mvnrepository.com/artifact/com.github.usefulness/webp-imageio
+    implementation("com.github.usefulness:webp-imageio:$webpImageioVersion")
 }

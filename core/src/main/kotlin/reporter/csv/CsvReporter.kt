@@ -18,6 +18,7 @@ package reporter.csv
 import action.ActionResult
 import action.ImageComparisonData
 import com.opencsv.CSVWriterBuilder
+import config.ScreenshotConfig
 import config.reporter.CsvReporterConfig
 import reporter.Reporter
 import utils.ImageUtils
@@ -51,8 +52,16 @@ class CsvReporter : Reporter {
         val message = if (actionResult.getMessage() == null) "" else actionResult.getMessage().toString()
         val screenshot = actionResult.getErrorImage()
         if (screenshot != null) {
-            val fileName = "$parentId.$id $name.png".replace(" ", "_")
-            ImageUtils().saveImage(screenshot, Paths.get(CsvReporterConfig.reportDir, fileName).toFile())
+            val encodedImage = ImageUtils().encodeErrorScreenshot(
+                screenshot,
+                ScreenshotConfig.errorScreenshotFormat,
+                ScreenshotConfig.errorScreenshotQuality,
+                "$parentId.$id"
+            )
+            if (encodedImage != null) {
+                val fileName = "$parentId.$id $name.${encodedImage.format.fileExtension}".replace(" ", "_")
+                ImageUtils().saveEncodedImage(encodedImage, Paths.get(CsvReporterConfig.reportDir, fileName).toFile())
+            }
         }
         reportData.add(arrayOf("$parentId.$id", name, actionResult.getStatus().toString(), message))
     }

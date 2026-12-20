@@ -17,6 +17,7 @@ package config
 
 import logger.Logger
 import org.json.JSONObject
+import utils.ImageFormat
 import utils.ResourceUtils
 
 class ScreenshotConfig {
@@ -38,6 +39,10 @@ class ScreenshotConfig {
         var executeJavaScriptAfterScreenshot: String? = null
             private set
         var expandIgnoredAreasByPixels: Int = 0
+            private set
+        var errorScreenshotFormat: ImageFormat = ImageFormat.WebP
+            private set
+        var errorScreenshotQuality: Int = 80
             private set
 
         @Synchronized
@@ -80,6 +85,7 @@ class ScreenshotConfig {
                     }
                     if (screenshotConfig.has("expandIgnoredAreasByPixels"))
                         expandIgnoredAreasByPixels = screenshotConfig.getInt("expandIgnoredAreasByPixels")
+                    readErrorScreenshotParameters(screenshotConfig)
                 }
             } catch (e: org.json.JSONException) {
                 Logger.error("An error occurred while reading the config", "ScreenshotConfig")
@@ -128,5 +134,44 @@ class ScreenshotConfig {
         private fun warnDeprecatedParameter(deprecatedName: String, name: String) {
             Logger.warning("Parameter $deprecatedName is deprecated, use $name", "ScreenshotConfig")
         }
+
+        /**
+         * Reads the format and the quality of error screenshots.
+         *
+         * A format outside the supported list falls back to WebP, and a quality outside the range
+         * is clamped to its bounds; both are reported as a warning so the run continues with a
+         * known value. A quality that cannot be read as an integer is a configuration error: the
+         * exception is thrown to the caller of [load] and the run does not start.
+         */
+        private fun readErrorScreenshotParameters(screenshotConfig: JSONObject) {
+            if (screenshotConfig.has("errorScreenshotFormat")) {
+                val value = screenshotConfig.getString("errorScreenshotFormat")
+                val format = ImageFormat.fromName(value)
+                if (format == null) {
+                    Logger.warning(
+                        "Invalid value \"$value\" of the parameter errorScreenshotFormat. " +
+                                "The format ${ImageFormat.WebP.name} is used",
+                        "ScreenshotConfig"
+                    )
+                }
+                errorScreenshotFormat = format ?: ImageFormat.WebP
+            }
+            if (screenshotConfig.has("errorScreenshotQuality")) {
+                val value = screenshotConfig.getInt("errorScreenshotQuality")
+                val quality = value.coerceIn(MIN_ERROR_SCREENSHOT_QUALITY, MAX_ERROR_SCREENSHOT_QUALITY)
+                if (quality != value) {
+                    Logger.warning(
+                        "Value $value of the parameter errorScreenshotQuality is out of range " +
+                                "$MIN_ERROR_SCREENSHOT_QUALITY-$MAX_ERROR_SCREENSHOT_QUALITY. " +
+                                "The quality $quality is used",
+                        "ScreenshotConfig"
+                    )
+                }
+                errorScreenshotQuality = quality
+            }
+        }
+
+        private const val MIN_ERROR_SCREENSHOT_QUALITY = 10
+        private const val MAX_ERROR_SCREENSHOT_QUALITY = 100
     }
 }
