@@ -14,6 +14,8 @@
   },
   "Screenshot": {
     "takeScreenshotOnError": true,
+    "errorScreenshotFormat": "WebP",
+    "errorScreenshotQuality": 80,
     "saveBaselineIfMissing": true,
     "allowableDifference": 20,
     "waitTimeBeforeScreenshot": 0,
@@ -81,6 +83,8 @@
   },
   "Screenshot": {
     "takeScreenshotOnError": true,
+    "errorScreenshotFormat": "WebP",
+    "errorScreenshotQuality": 80,
     "saveBaselineIfMissing": true,
     "allowableDifference": 20,
     "waitTimeBeforeScreenshot": 0,
@@ -159,6 +163,8 @@
   },
   "Screenshot": {
     "takeScreenshotOnError": true,
+    "errorScreenshotFormat": "WebP",
+    "errorScreenshotQuality": 80,
     "saveBaselineIfMissing": true,
     "allowableDifference": 20,
     "waitTimeBeforeScreenshot": 0,
@@ -219,6 +225,18 @@
   }
 }
 ```
+
+### Error screenshot format and quality
+
+`errorScreenshotFormat` sets the format of the screenshots attached to failed steps: `JPEG`, `PNG` or `WebP`, case-insensitive. The default is `WebP`. The format applies to every enabled reporter: the screenshot stored in the database, the file attached to the Allure report and the file next to the CSV report.
+
+`errorScreenshotQuality` sets the compression quality of `JPEG` and `WebP` as a percentage from 10 to 100. The default is 80. It does not affect `PNG`, which is always stored without loss.
+
+- A format other than `JPEG`, `PNG` and `WebP` is replaced by `WebP`, and a warning naming the parameter and the value is written to the log. The run continues.
+- A quality outside 10-100 is clamped to the nearest bound, and a warning naming the parameter and the value is written to the log. The run continues.
+- A fractional number is truncated to an integer before the range check.
+- A quality that cannot be read as an integer, such as a non-numeric or an empty string, is a configuration error and the run does not start.
+- Comparison screenshots (`actual`, `baseline`, `diff`) are always saved as PNG files and keep the `image/png` attachment type, regardless of these parameters.
 
 ### Deprecated `Screenshot` parameters
 

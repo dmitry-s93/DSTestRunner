@@ -17,6 +17,7 @@ package reporter.database
 
 import action.ActionResult
 import action.ImageComparisonData
+import config.ScreenshotConfig
 import config.reporter.DatabaseReporterConfig
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
@@ -30,9 +31,8 @@ import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
 import reporter.Reporter
-import java.io.ByteArrayOutputStream
+import utils.ImageUtils
 import java.util.UUID
-import javax.imageio.ImageIO
 
 
 @Suppress("unused")
@@ -166,11 +166,17 @@ class DatabaseReporter : Reporter {
             }
 
             step.result.getErrorImage()?.let { image ->
-                val byteArrayOutputStream = ByteArrayOutputStream()
-                ImageIO.write(image, "png", byteArrayOutputStream)
-                ErrorImagesTable.insert { table ->
-                    table[stepIdRow] = stepId
-                    table[imageRow] = byteArrayOutputStream.toByteArray()
+                val encodedImage = ImageUtils().encodeErrorScreenshot(
+                    image,
+                    ScreenshotConfig.errorScreenshotFormat,
+                    ScreenshotConfig.errorScreenshotQuality,
+                    stepItem.key
+                )
+                if (encodedImage != null) {
+                    ErrorImagesTable.insert { table ->
+                        table[stepIdRow] = stepId
+                        table[imageRow] = encodedImage.bytes
+                    }
                 }
             }
 

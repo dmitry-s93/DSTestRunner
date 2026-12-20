@@ -19,12 +19,15 @@ import action.ActionResult
 import action.ActionStatus
 import action.ImageComparisonData
 import config.Localization
+import config.ScreenshotConfig
 import config.reporter.AllureReporterConfig
 import logger.Logger
 import org.json.JSONArray
 import org.json.JSONObject
 import reporter.Reporter
 import reporter.ReporterSession
+import utils.EncodedImage
+import utils.ImageFormat
 import utils.ImageUtils
 import utils.StringUtils
 import java.awt.image.BufferedImage
@@ -65,7 +68,7 @@ class AllureReporter : Reporter {
     ) {
         val step = JSONObject()
         val status = actionResult.getStatus()
-        val attachments = imageComparisonData?.let { getScreenDataAttachments(it) } ?: getErrorImageAttachment(actionResult)
+        val attachments = imageComparisonData?.let { getScreenDataAttachments(it) } ?: getErrorImageAttachment(actionResult, "$parentId.$id")
         imageComparisonData?.let { imagesData ->
             imagesData.actualImagePath?.let { parameters["actualImagePath"] = it }
             imagesData.baselineImagePath?.let {  parameters["baselineImagePath"] = it }
@@ -225,38 +228,60 @@ class AllureReporter : Reporter {
         return jsonArray
     }
 
-    private fun getErrorImageAttachment(actionResult: ActionResult): JSONArray {
+    private fun getErrorImageAttachment(actionResult: ActionResult, stepId: String): JSONArray {
         val attachments = JSONArray()
         val errorImage = actionResult.getErrorImage()
-        if (errorImage != null)
-            attachments.put(attachImage(Localization.get("AllureReporter.ErrorScreenshot"), errorImage))
+        if (errorImage != null) {
+            val encodedImage = ImageUtils().encodeErrorScreenshot(
+                errorImage,
+                ScreenshotConfig.errorScreenshotFormat,
+                ScreenshotConfig.errorScreenshotQuality,
+                stepId
+            )
+            if (encodedImage != null)
+                attachments.put(saveAttachment(Localization.get("AllureReporter.ErrorScreenshot"), encodedImage))
+        }
         return attachments
     }
 
     private fun getScreenDataAttachments(imageComparisonData: ImageComparisonData): JSONArray {
         val attachments = JSONArray()
-        attachments.put(attachImage(Localization.get("AllureReporter.ActualScreenshot"), imageComparisonData.actualImage))
+        attachments.put(attachPngImage(Localization.get("AllureReporter.ActualScreenshot"), imageComparisonData.actualImage))
         if (imageComparisonData.diffImage != null) {
             imageComparisonData.baselineImage?.let {
-                attachments.put(attachImage(Localization.get("AllureReporter.BaselineScreenshot"), it))
+                attachments.put(attachPngImage(Localization.get("AllureReporter.BaselineScreenshot"), it))
             }
             imageComparisonData.diffImage?.let {
-                attachments.put(attachImage(Localization.get("AllureReporter.DiffScreenshot"), it))
+                attachments.put(attachPngImage(Localization.get("AllureReporter.DiffScreenshot"), it))
             }
         }
         return attachments
     }
 
-    private fun attachImage(name: String, image: BufferedImage): JSONObject? {
+    /**
+     * Saves a screenshot of a comparison step. Comparison images are compared pixel by pixel and
+     * keep their lossless PNG format, regardless of the configured error screenshot format.
+     */
+    private fun attachPngImage(name: String, image: BufferedImage): JSONObject {
         val uuid = UUID.randomUUID()
-        val fileName = "$uuid-attachment.png"
+        val fileName = "$uuid-attachment.${ImageFormat.PNG.fileExtension}"
         ImageUtils().saveImage(image, Paths.get(AllureReporterConfig.reportDir, fileName).toFile())
-        val jsonObject = with(JSONObject()) {
+        return createAttachment(name, fileName, ImageFormat.PNG)
+    }
+
+    private fun saveAttachment(name: String, encodedImage: EncodedImage): JSONObject {
+        val uuid = UUID.randomUUID()
+        val fileName = "$uuid-attachment.${encodedImage.format.fileExtension}"
+        ImageUtils().saveEncodedImage(encodedImage, Paths.get(AllureReporterConfig.reportDir, fileName).toFile())
+        return createAttachment(name, fileName, encodedImage.format)
+    }
+
+    private fun createAttachment(name: String, fileName: String, format: ImageFormat): JSONObject {
+        return with(JSONObject()) {
             put("name", name)
             put("source", fileName)
-            put("type", "image/png")
+            put("type", format.mimeType)
         }
-        return jsonObject
     }
 }
 
