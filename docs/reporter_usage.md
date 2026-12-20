@@ -1,6 +1,61 @@
-### Allure Reporter
+# Reporters
 
-Used to save the report in Allure Report format
+A reporter writes the results of a run: the tests, the steps with their parameters, the statuses and the
+error screenshots. Reporters are enabled by the `Main.reporterImpl` parameter of the configuration, a
+single name or a list of names:
+
+```json
+{
+  "Main": {
+    "reporterImpl": [
+      "reporter.allure.AllureReporter",
+      "reporter.csv.CsvReporter",
+      "reporter.database.DatabaseReporter"
+    ]
+  }
+}
+```
+
+## Contents
+
+- [Available reporters](#available-reporters)
+- [How reporters work](#how-reporters-work)
+- [Allure Reporter](#allure-reporter)
+- [CSV Reporter](#csv-reporter)
+- [Database Reporter](#database-reporter)
+- [Several reporters at once](#several-reporters-at-once)
+- [Error screenshot format and quality](#error-screenshot-format-and-quality)
+- [What is stored by every reporter](#what-is-stored-by-every-reporter)
+
+## Available reporters
+
+| Reporter | Class | What it writes |
+|----------|-------|----------------|
+| Allure Report | `reporter.allure.AllureReporter` | A JSON result file per test with steps and attachments |
+| CSV | `reporter.csv.CsvReporter` | A tab separated file per test with the steps |
+| Database | `reporter.database.DatabaseReporter` | Runs, tests and steps in a PostgreSQL database of the report application |
+
+## How reporters work
+
+- a reporter is created for every test: the class of the reporter is taken from `Main.reporterImpl` and a
+  new instance is created in the thread of the test, so the reporters of different tests do not share
+  state;
+- the block of a reporter in the configuration (`AllureReporter`, `CsvReporter`, `DatabaseReporter`) is
+  read only when the class of the reporter is listed in `Main.reporterImpl`;
+- a reporter receives the identifier and the name of the test (`TestBuilder("<id>", "<name>")`), then every
+  step with its parameters, result, comparison images and times, and is finished when the test ends;
+- the step is written to the reporters when it is finished: the steps of `before` and `after` are written
+  only when they failed, the steps of the test itself are always written;
+- a reporter that cannot be created is skipped with the message `Failed to create reporter session` in the
+  log, the test runs without it; when no reporter is created the log has the message
+  `Test results will not be saved`;
+- the results of a run are not merged: every test writes its own result file or row, the common part of a
+  run is only the run of the Database reporter.
+
+## Allure Reporter
+
+Writes the results in the Allure Report format: one `<uuid>-result.json` file per test and one
+`<uuid>-attachment.<ext>` file per attachment in the report directory.
 
 ```json
 {
@@ -8,16 +63,78 @@ Used to save the report in Allure Report format
     "reporterImpl": "reporter.allure.AllureReporter"
   },
   "AllureReporter": {
-    "reportDir": "Path to the directory to save the report (optional)"
+    "reportDir": "/home/user/reports/allure-results"
   }
 }
 ```
 
-If reportDir is not specified, the default path will be used (<module_name>/build/allure-results/).
+| Parameter | Required | Default | Description |
+|-----------|:--------:|---------|-------------|
+| `reportDir` | ❌ | `<working directory>/build/allure-results` | Directory for the result files and the attachments; created when it does not exist |
 
-### CSV Reporter
+Notes:
 
-Used to save the report in CSV format
+- the default directory is resolved from the working directory of the process, for the Gradle `run` task it
+  is the directory of the module with the tests, for example `example-web-tests/build/allure-results`;
+- the directory is created before the tests are started, the run fails on start when the directory cannot be
+  created;
+- the report is viewed with the Allure command line:
+  `allure serve example-web-tests/build/allure-results`;
+- the labels `thread`, `framework` (`DSTestRunner`) and `language` (`kotlin`) are added to every test, the
+  other labels and links are set by the test itself, see [Allure DSL](#allure-dsl);
+- the status of the test is the worst status of its steps: `failed` is worse than `broken`, `broken` is
+  worse than `passed`;
+- a step with a screenshot comparison has the parameters `actualImagePath`, `baselineImagePath` and
+  `diffImagePath` and the attachments `Actual screenshot`, `Baseline screenshot` and `Screenshot with
+  differences`; a failed step has the attachment `Screenshot of the error`;
+- a duplicate step identifier in one test is written with the warning `Duplicate step ID` in the log, the
+  last step with the identifier wins.
+
+### Allure DSL
+
+The `allure { }` block of a test sets the labels, the description and the links of the Allure report:
+
+```kotlin
+import reporter.allure.SeverityLevel
+import reporter.allure.allure
+
+class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
+    init {
+        allure {
+            epic("Authentication")
+            feature("User Login")
+            story("Login and logout")
+            description("User Login/Logout Direct Test")
+            severity(SeverityLevel.BLOCKER)
+            tmsLink("TEST-1234")
+            issue("BUG-42")
+            link("Documentation", "https://example.com/docs", "custom")
+        }
+        // ...
+    }
+}
+```
+
+| Function | Description |
+|----------|-------------|
+| `epic(name)`, `feature(name)`, `story(name)` | Sets the labels `epic`, `feature` and `story` |
+| `severity(severity)` | Sets the label `severity`: `SeverityLevel.BLOCKER`, `CRITICAL`, `NORMAL`, `MINOR` or `TRIVIAL` |
+| `description(text)` | Sets the description of the test |
+| `link(name, url, type)` | Adds a link with the name, the URL and the type; the type is `custom` by default |
+| `tmsLink(value)` | Adds a link of the type `tms` with the value as the name |
+| `issue(value)` | Adds a link of the type `issue` with the value as the name |
+| `allureId(value)` | Sets the label `AS_ID` with the value |
+
+Notes:
+
+- the block works only when the Allure reporter is enabled: when it is not in `Main.reporterImpl` the block
+  does nothing;
+- the block is executed in the constructor of the test, before the steps are run, so it is usually the
+  first block of the test.
+
+## CSV Reporter
+
+Writes a tab separated file per test with the steps of the test.
 
 ```json
 {
@@ -25,16 +142,39 @@ Used to save the report in CSV format
     "reporterImpl": "reporter.csv.CsvReporter"
   },
   "CsvReporter": {
-    "reportDir": "Path to the directory to save the report (optional)"
+    "reportDir": "/home/user/reports/csv-results"
   }
 }
 ```
 
-If reportDir is not specified, the default path will be used (<module_name>/build/csv-results/).
+| Parameter | Required | Default | Description |
+|-----------|:--------:|---------|-------------|
+| `reportDir` | ❌ | `<working directory>/build/csv-results` | Directory for the files of the tests; created when it does not exist |
 
-### Database Reporter
+The file is named `<testId>_<testName>.csv`, the spaces of the name are replaced with underscores, for
+example `TEST_01_Login_and_logout.csv`. Despite the extension the file is separated by the tab character.
 
-Used to save the report to the database
+The file has a header and one row per step:
+
+| Column | Description |
+|--------|-------------|
+| `ID` | Identifier of the step: the test identifier followed by the path of the step, for example `TEST_01.01.02` |
+| `Name` | Name of the step |
+| `Status` | Status of the step: `PASSED`, `FAILED` or `BROKEN` |
+| `Error` | Message of the step, an empty string for a step without a message |
+
+Notes:
+
+- the parameters of the steps are not written to the CSV file;
+- a screenshot of a failed step is saved next to the CSV file with the name
+  `<parentId>.<stepId>_<name>.<ext>`, the spaces of the name are replaced with underscores, the extension is
+  the format of the error screenshot;
+- the file is written when the test ends, so a test that stops the process without finishing leaves no CSV
+  file.
+
+## Database Reporter
+
+Writes the run, the tests and the steps to a PostgreSQL database of the report application.
 
 ```json
 {
@@ -51,14 +191,58 @@ Used to save the report to the database
 }
 ```
 
-- `projectId` — UUID of a project created in the report application. The runner writes runs, tests and steps into that project.
-- The project must already exist: the runner does not create projects automatically. A missing project aborts the run with an error.
-- `projectId` is mandatory. If it is absent or is not a valid UUID, the runner fails on start with a configuration error.
-- Schema creation by the runner is no longer supported: the database schema is created by the report application on demand, and the runner never creates or alters it.
+| Parameter | Required | Description |
+|-----------|:--------:|-------------|
+| `driver` | ✅ | Class of the JDBC driver, `org.postgresql.Driver` for PostgreSQL |
+| `url` | ✅ | JDBC URL of the database |
+| `user` | ✅ | User of the database |
+| `password` | ✅ | Password of the database |
+| `projectId` | ✅ | UUID of a project created in the report application; the runner writes runs, tests and steps into that project |
 
-### Several at once
+Requirements and errors:
 
-Saving a report in several formats at once
+- `projectId` — UUID of a project created in the report application. The runner writes runs, tests and
+  steps into that project.
+- The project must already exist: the runner does not create projects automatically. A missing project
+  aborts the run with an error.
+- `projectId` is mandatory. If it is absent or is not a valid UUID, the runner fails on start with a
+  configuration error.
+- Schema creation by the runner is no longer supported: the database schema is created by the report
+  application on demand, and the runner never creates or alters it.
+
+What is written:
+
+| Table | Rows |
+|-------|------|
+| `runs` | One row for the run: `project_id`, `started_at`, `threads` and `tests` from the configuration and the run arguments. The run is registered once before the tests are started, `finished_at` stays empty |
+| `tests` | One row per test: `run_id`, `project_id`, `identifier` (the test identifier), `name` (the test name), `start_time` and `end_time` |
+| `steps` | One row per step: `test_id`, `parent_step_id`, `identifier` (the full step path), `name`, `status`, `message`, `trace`, `start_time`, `end_time`, `is_comparison_step` and `comparison_mismatch` |
+| `step_parameters` | One row per parameter of a step: `step_id`, `name`, `value` |
+| `error_images` | The screenshot of a failed step: `step_id` and `image` with the bytes of the screenshot |
+| `image_comparison_info` | The paths of the comparison screenshots of a step: `step_id`, `actual_image_path`, `baseline_image_path`, `diff_image_path` |
+
+Notes:
+
+- a container step (a step with nested steps) has an empty `status`: the status of a container is derived
+  from its leaf steps when the data is read, the leaf steps always have a status;
+- `is_comparison_step` marks a step that compares screenshots, `comparison_mismatch` is set when the
+  comparison found a difference; a missing baseline counts as a difference, a technical failure of the
+  comparison is a `BROKEN` step without `comparison_mismatch`;
+- the steps of a test are written to the database when a top-level step of the test is finished: the
+  top-level step and all the steps inside it are saved as one transaction, so a test that was stopped by a
+  process crash keeps the steps that were finished before the crash; the row of the test is created at the
+  start of the test and its `end_time` is updated when the test ends, so a hard stop of the process leaves
+  `end_time` equal to `start_time`;
+- the values of `identifier` and `name` are limited by the columns of the schema (255 and 500 characters):
+  a longer value is cut with the warning `The value length ... exceeds the column size` in the log;
+- the connection to the database is opened once for the run, the run fails on start when the database is
+  not available or the project is not found;
+- `DatabaseList` in the configuration is a different block: it holds the databases for the `executeSql`
+  action of the tests, not for the reporter.
+
+## Several reporters at once
+
+Reporters can be combined, the results of a run are written to all of them:
 
 ```json
 {
@@ -67,6 +251,9 @@ Saving a report in several formats at once
       "reporter.allure.AllureReporter",
       "reporter.database.DatabaseReporter"
     ]
+  },
+  "AllureReporter": {
+    "reportDir": "/home/user/reports/allure-results"
   },
   "DatabaseReporter": {
     "driver": "org.postgresql.Driver",
@@ -78,14 +265,18 @@ Saving a report in several formats at once
 }
 ```
 
-- `projectId` — UUID of a project created in the report application. The runner writes runs, tests and steps into that project.
-- The project must already exist: the runner does not create projects automatically. A missing project aborts the run with an error.
-- `projectId` is mandatory. If it is absent or is not a valid UUID, the runner fails on start with a configuration error.
-- Schema creation by the runner is no longer supported: the database schema is created by the report application on demand, and the runner never creates or alters it.
+- the order of the names in the list is the order in which the reporters are created, the results do not
+  depend on it;
+- every reporter gets the same steps and the same error screenshots, the format of the error screenshots is
+  set once for all of them, see [Error screenshot format and quality](#error-screenshot-format-and-quality);
+- an error of a reporter while it writes a step is not caught: the exception reaches the test and stops it,
+  the remaining reporters do not get this step and the following steps of the test; errors while the
+  reporters are created and finished are written to the log and the other reporters continue.
 
-### Error screenshot format
+## Error screenshot format and quality
 
-The format of the screenshots attached to failed steps is set once for all reporters, in the `Screenshot` block of the configuration:
+The format of the screenshots attached to failed steps is set once for all reporters, in the `Screenshot`
+block of the configuration:
 
 ```json
 {
@@ -96,11 +287,39 @@ The format of the screenshots attached to failed steps is set once for all repor
 }
 ```
 
-- `errorScreenshotFormat` — `JPEG`, `PNG` or `WebP`, case-insensitive. The default is `WebP`. An unknown value is replaced by `WebP` with a warning in the log.
-- `errorScreenshotQuality` — compression quality of `JPEG` and `WebP` in percent, from 10 to 100. The default is 80. A value outside the range is clamped to the nearest bound with a warning in the log. `PNG` is always stored without loss, so the quality does not affect it.
+- `errorScreenshotFormat` — `JPEG`, `PNG` or `WebP`, case-insensitive. The default is `WebP`. An unknown
+  value is replaced by `WebP` with a warning in the log.
+- `errorScreenshotQuality` — compression quality of `JPEG` and `WebP` in percent, from 10 to 100. The
+  default is 80. A value outside the range is clamped to the nearest bound with a warning in the log. `PNG`
+  is always stored without loss, so the quality does not affect it.
 
-The format applies to the screenshot stored in the database (`error_images.image`), to the file attached to the Allure report (`.jpg`, `.png` or `.webp`, with the matching `image/jpeg`, `image/png` or `image/webp` attachment type) and to the file next to the CSV report (the same extensions). Comparison screenshots (`actual`, `baseline`, `diff`) always stay PNG without loss.
+The format applies to the screenshot stored in the database (`error_images.image`), to the file attached to
+the Allure report (`.jpg`, `.png` or `.webp`, with the matching `image/jpeg`, `image/png` or `image/webp`
+attachment type) and to the file next to the CSV report (the same extensions). Comparison screenshots
+(`actual`, `baseline`, `diff`) always stay PNG without loss.
 
-WebP is encoded in the fast mode of the encoder: it spends noticeably less time per screenshot than the higher-effort modes, at a slightly larger size. To reduce the stored size further, lower `errorScreenshotQuality`.
+WebP is encoded in the fast mode of the encoder: it spends noticeably less time per screenshot than the
+higher-effort modes, at a slightly larger size. To reduce the stored size further, lower
+`errorScreenshotQuality`.
 
-If the selected format cannot be encoded for a screenshot, the screenshot is stored as PNG instead and a warning with the step identifier is written to the log. If PNG cannot be encoded either, an error with the step identifier is written to the log and the step is saved without a screenshot.
+`JPEG` and `WebP` store no transparency: a screenshot with an alpha channel is drawn onto a white background
+before it is encoded, so transparent areas become white.
+
+If the selected format cannot be encoded for a screenshot, the screenshot is stored as PNG instead and a
+warning with the step identifier is written to the log. If PNG cannot be encoded either, an error with the
+step identifier is written to the log and the step is saved without a screenshot.
+
+## What is stored by every reporter
+
+| Data | Allure | CSV | Database |
+|------|:------:|:---:|:--------:|
+| Test identifier and name | ✅ | ✅ | ✅ |
+| Steps with the step path | ✅ | ✅ | ✅ |
+| Status of every step | ✅ | ✅ | ✅ |
+| Message and trace of a failed step | ✅ | message only | ✅ |
+| Parameters of the steps | ✅ | ❌ | ✅ (`step_parameters`) |
+| Times of the steps | ✅ | ❌ | ✅ |
+| Error screenshot of a failed step | ✅ attachment | ✅ file next to the file of the test | ✅ (`error_images`) |
+| Comparison screenshots (`actual`, `baseline`, `diff`) | ✅ attachments (`baseline` and `diff` only when a diff was found) | ❌ | paths in `image_comparison_info` |
+| Labels, description and links of the test | ✅ | ❌ | ❌ |
+| Run of the tests | ❌ | ❌ | ✅ (`runs`) |
