@@ -46,7 +46,7 @@ of the module with the tests.
 - JDK 17 or newer; the project is built and checked on JDK 21. No Java toolchain is pinned in the
   build scripts
 - Gradle 9.9.4, downloaded automatically by the wrapper (`./gradlew`)
-- Kotlin 2.4.21, the plugin version is set in `build.gradle.kts` of the modules
+- Kotlin 2.4.21, the plugin version is set in the `gradle/libs.versions.toml` version catalog
 - For web tests: a running Selenium Remote WebDriver (Selenium Grid or a standalone server), because the
   `driver.web.WebDriver` driver always connects to the `remoteAddress` from the configuration
 - For mobile tests: a running Appium server, devices or emulators and their identifiers in the configuration
