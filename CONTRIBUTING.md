@@ -17,8 +17,8 @@ is organised and what a change should look like.
 
 ## Before you start
 
-- the project is built with JDK 21, Gradle 9.9.4 is taken by the wrapper, Kotlin 2.4.21 is set in the build
-  scripts;
+- the project is built with JDK 21, Gradle 9.9.4 is taken by the wrapper, Kotlin 2.4.21 is set in the
+  `gradle/libs.versions.toml` version catalog;
 - the tests of the framework are not automated: there is no test source set in the `core` module, so a
   change is checked by the build and by a run of the example tests;
 - the example tests of `example-web-tests` are the place for the checks of the web driver, a module with

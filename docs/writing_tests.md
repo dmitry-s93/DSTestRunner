@@ -25,11 +25,12 @@ the test storage. The list of actions is in [actions.md](actions.md), the config
 ## Structure of the project with tests
 
 A module with tests is a Gradle module with the `kotlin("jvm")` and `application` plugins, the dependency
-on `:core` and the main class `MainKt`:
+on `:core` and the main class `MainKt`. The Kotlin 2.4.21 plugin version is set in the
+`gradle/libs.versions.toml` version catalog, so the module applies the plugin with an alias:
 
 ```kotlin
 plugins {
-    kotlin("jvm") version "2.4.21"
+    alias(libs.plugins.kotlin.jvm)
     application
 }
 

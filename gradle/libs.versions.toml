@@ -1,0 +1,31 @@
+[versions]
+kotlin = "2.4.21"
+selenium-java = "4.23.1"
+appium-java-client = "9.3.0"
+json = "20240303"
+commons-io = "2.16.1"
+awaitility = "4.2.1"
+opencsv = "5.9"
+httpclient5 = "5.3.1"
+postgresql = "42.7.3"
+rgxgen = "1.4"
+exposed = "0.54.0"
+webp-imageio = "0.11.0"
+
+[libraries]
+selenium-java = { module = "org.seleniumhq.selenium:selenium-java", version.ref = "selenium-java" }
+json = { module = "org.json:json", version.ref = "json" }
+commons-io = { module = "commons-io:commons-io", version.ref = "commons-io" }
+awaitility = { module = "org.awaitility:awaitility", version.ref = "awaitility" }
+opencsv = { module = "com.opencsv:opencsv", version.ref = "opencsv" }
+httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5", version.ref = "httpclient5" }
+postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+rgxgen = { module = "com.github.curious-odd-man:rgxgen", version.ref = "rgxgen" }
+appium-java-client = { module = "io.appium:java-client", version.ref = "appium-java-client" }
+exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "exposed" }
+exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "exposed" }
+exposed-kotlin-datetime = { module = "org.jetbrains.exposed:exposed-kotlin-datetime", version.ref = "exposed" }
+webp-imageio = { module = "com.github.usefulness:webp-imageio", version.ref = "webp-imageio" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
