@@ -21,6 +21,7 @@ import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.update
 import storage.SessionParametersStorage
 import java.util.UUID
 
@@ -65,5 +66,19 @@ class DatabaseReporterUtils {
             it[updatedAtRow] = now
         }
         DatabaseReporterConfig.runId = runId
+    }
+
+    /**
+     * Records the moment the run finished. It is called once, after all worker threads of the run
+     * are done, so the run row has no completion time while at least one test is still running.
+     * Only `finished_at` is written: the other columns of the run keep the values stored when the
+     * row was created, and the time comes from the same clock as `started_at`.
+     */
+    @Synchronized
+    fun finishSession() {
+        val runId = DatabaseReporterConfig.runId ?: return
+        RunsTable.update({ RunsTable.idRow eq runId }) {
+            it[finishedAtRow] = Clock.System.now()
+        }
     }
 }

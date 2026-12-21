@@ -82,4 +82,22 @@ class ConfigLoader {
             throw e
         }
     }
+
+    /**
+     * Finishes the enabled reporters once the run is over. Must be called after all tests of the run
+     * are done: reporters that store the run record the moment it ends here, so the completion time
+     * is written once and covers the whole run, including a run without tests.
+     */
+    @Synchronized
+    fun finishReporters() {
+        try {
+            reporterConfigs.forEach { (className, cfg) ->
+                if (MainConfig.reporterImpl.contains(className) && cfg === DatabaseReporterConfig)
+                    cfg.finish()
+            }
+        } catch (e: Exception) {
+            Logger.error("An error occurred while finishing the reporters", "ConfigLoader")
+            throw e
+        }
+    }
 }
