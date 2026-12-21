@@ -214,7 +214,7 @@ What is written:
 
 | Table | Rows |
 |-------|------|
-| `runs` | One row for the run: `project_id`, `started_at`, `threads` and `tests` from the configuration and the run arguments. The run is registered once before the tests are started, `finished_at` stays empty |
+| `runs` | One row for the run: `project_id`, `started_at`, `threads` and `tests` from the configuration and the run arguments. The run is registered once before the tests are started, `finished_at` stays empty until all tests of the run are done and is written once when the runner finishes the run, including a run without tests |
 | `tests` | One row per test: `run_id`, `project_id`, `identifier` (the test identifier), `name` (the test name), `start_time` and `end_time` |
 | `steps` | One row per step: `test_id`, `parent_step_id`, `identifier` (the full step path), `name`, `status`, `message`, `trace`, `start_time`, `end_time`, `is_comparison_step` and `comparison_mismatch` |
 | `step_parameters` | One row per parameter of a step: `step_id`, `name`, `value` |
@@ -233,6 +233,10 @@ Notes:
   process crash keeps the steps that were finished before the crash; the row of the test is created at the
   start of the test and its `end_time` is updated when the test ends, so a hard stop of the process leaves
   `end_time` equal to `start_time`;
+- `finished_at` of the run is written once, when the runner has finished all tests of the run; the run is
+  finished even when no test was run, and the other columns of the run keep the values written at its
+  registration; a process stopped before the end of the tests leaves `finished_at` empty and the value is
+  not filled later;
 - the values of `identifier` and `name` are limited by the columns of the schema (255 and 500 characters):
   a longer value is cut with the warning `The value length ... exceeds the column size` in the log;
 - the connection to the database is opened once for the run, the run fails on start when the database is

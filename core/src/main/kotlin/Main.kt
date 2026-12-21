@@ -39,6 +39,8 @@ fun main(args: Array<String>) {
     configLoader.prepareReporters()
 
     executeTests(testList, threadCount)
+
+    configLoader.finishReporters()
 }
 
 private fun parseArguments(args: Array<String>): HashMap<String, String> {

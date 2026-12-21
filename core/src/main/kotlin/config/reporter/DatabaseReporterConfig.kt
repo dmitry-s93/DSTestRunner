@@ -71,6 +71,21 @@ class DatabaseReporterConfig {
         }
 
         /**
+         * Marks the run registered by [prepare] as finished. Called once, after all tests of the
+         * run are done, so the completion time of the run covers the whole run and does not
+         * depend on the number of tests.
+         */
+        @Synchronized
+        fun finish() {
+            if (runId == null)
+                return
+            val reporterUtils = DatabaseReporterUtils()
+            transaction {
+                reporterUtils.finishSession()
+            }
+        }
+
+        /**
          * The runner only writes data into an existing project created in the report application,
          * therefore a valid project identifier is mandatory.
          */
