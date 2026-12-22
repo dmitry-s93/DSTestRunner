@@ -15,50 +15,46 @@
 
 package logger
 
-import config.MainConfig
-import java.text.SimpleDateFormat
-import java.util.*
+/**
+ * Prints the lines of the framework to the console.
+ *
+ * A line is printed only when its level is not lower than [level]; the line carries the current
+ * time, the identifier of the thread, the colored level, the optional source in square brackets
+ * and the text.
+ */
+object Logger {
+    /**
+     * The minimum level of the framework lines: lines of a lower level are not printed.
+     *
+     * The property is volatile: the level is changed by the configuration loader and by the tests
+     * while the lines are written from the test threads, so a change made in one thread must be
+     * visible to the other threads without additional synchronization.
+     */
+    @Volatile var level: LogLevel = LogLevel.INFO
 
-class Logger {
-    companion object {
-        fun debug(logText: String, logSource: String? = null) {
-            printLog(logText, LogLevel.DEBUG, logSource)
-        }
+    fun debug(logText: String, logSource: String? = null) {
+        printLog(logText, LogLevel.DEBUG, logSource)
+    }
 
-        fun info(logText: String, logSource: String? = null) {
-            printLog(logText, LogLevel.INFO, logSource)
-        }
+    fun info(logText: String, logSource: String? = null) {
+        printLog(logText, LogLevel.INFO, logSource)
+    }
 
-        fun warning(logText: String, logSource: String? = null) {
-            printLog(logText, LogLevel.WARN, logSource)
-        }
+    fun warning(logText: String, logSource: String? = null) {
+        printLog(logText, LogLevel.WARN, logSource)
+    }
 
-        fun error(logText: String, logSource: String? = null) {
-            printLog(logText, LogLevel.ERROR, logSource)
-        }
+    fun error(logText: String, logSource: String? = null) {
+        printLog(logText, LogLevel.ERROR, logSource)
+    }
 
-        private fun printLog(logText: String, logLevel: LogLevel, logSource: String?) {
-            if (MainConfig.consoleLogLevel > logLevel.value)
-                return
+    private fun printLog(logText: String, logLevel: LogLevel, logSource: String?) {
+        if (level.value > logLevel.value)
+            return
 
-            val ansiColor = when (logLevel) {
-                LogLevel.DEBUG -> Color.ANSI_WHITE
-                LogLevel.INFO -> Color.ANSI_BLUE
-                LogLevel.WARN -> Color.ANSI_YELLOW
-                LogLevel.ERROR -> Color.ANSI_RED
-            }
-            var source = ""
-            if (logSource != null)
-                source = "[$logSource] "
-            println("${getTime()} ${getThreadId()} $ansiColor$logLevel --> $source$logText${Color.ANSI_RESET}")
-        }
-
-        fun getTime(): String? {
-            return SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(Date())
-        }
-
-        fun getThreadId(): String {
-            return "[#${String.format("%02d", Thread.currentThread().id)}]"
-        }
+        val source = logSource?.let { "[$it] " }.orEmpty()
+        println(
+            "${LogUtils.currentTime()} ${LogUtils.currentThreadId()} ${logLevel.ansiColor}$logLevel --> $source$logText${Color.ANSI_RESET}"
+        )
     }
 }
