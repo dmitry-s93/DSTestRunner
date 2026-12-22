@@ -19,8 +19,8 @@ is organised and what a change should look like.
 
 - the project is built with JDK 21, Gradle 9.9.4 is taken by the wrapper, Kotlin 2.4.21 is set in the
   `gradle/libs.versions.toml` version catalog;
-- the tests of the framework are not automated: there is no test source set in the `core` module, so a
-  change is checked by the build and by a run of the example tests;
+- the unit tests of the framework are in the test source set of the `core` module and run with JUnit 5:
+  `./gradlew :core:test`;
 - the example tests of `example-web-tests` are the place for the checks of the web driver, a module with
   the tests of a mobile application can be added to the workspace for the checks of a mobile driver;
 - a change of the behaviour of the runner is written to the documentation and to the changelog.

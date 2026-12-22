@@ -11,6 +11,7 @@ postgresql = "42.7.3"
 rgxgen = "1.4"
 exposed = "0.54.0"
 webp-imageio = "0.11.0"
+junit-platform-launcher = "1.14.5"
 
 [libraries]
 selenium-java = { module = "org.seleniumhq.selenium:selenium-java", version.ref = "selenium-java" }
@@ -26,6 +27,7 @@ exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "e
 exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "exposed" }
 exposed-kotlin-datetime = { module = "org.jetbrains.exposed:exposed-kotlin-datetime", version.ref = "exposed" }
 webp-imageio = { module = "com.github.usefulness:webp-imageio", version.ref = "webp-imageio" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-platform-launcher" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

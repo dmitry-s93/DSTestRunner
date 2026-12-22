@@ -19,10 +19,15 @@ import action.ActionData
 import action.ActionResult
 import action.ActionStatus
 import action.ImageComparisonData
+import config.Localization
+import config.MainConfig
+import config.ScreenshotConfig
 import logger.TestLogger
 import reporter.ReporterHelper
 import test.error.TestFailedError
 import utils.ImageComparison
+import utils.ImageComparisonSettings
+import utils.ScreenshotStorage
 
 open class TestBuilder(id: String, name: String) {
     private val testId: String
@@ -87,7 +92,20 @@ open class TestBuilder(id: String, name: String) {
             var imageComparisonData: ImageComparisonData? = null
             if (screenshot != null && stepResult.getStatus() == ActionStatus.PASSED) {
                 required = false
-                val (compareStepResult, compareScreenData) = ImageComparison(id, testId, parentId, screenshot).compare()
+                val comparisonSettings = ImageComparisonSettings(
+                    actualScreenshotDir = ScreenshotConfig.actualScreenshotDir,
+                    baselineScreenshotDir = ScreenshotConfig.baselineScreenshotDir,
+                    saveBaselineIfMissing = ScreenshotConfig.saveBaselineIfMissing,
+                    expandIgnoredAreasByPixels = ScreenshotConfig.expandIgnoredAreasByPixels,
+                    allowableDifference = ScreenshotConfig.allowableDifference,
+                    sessionId = MainConfig.sessionId
+                )
+                val (compareStepResult, compareScreenData) = ImageComparison(
+                    ScreenshotStorage(comparisonSettings, testId, parentId, id),
+                    comparisonSettings,
+                    { key, args -> Localization.get(key, *args) },
+                    screenshot
+                ).compare()
                 stepName += " \uD83D\uDDBC"
                 stepResult = compareStepResult
                 imageComparisonData = compareScreenData
