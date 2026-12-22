@@ -18,29 +18,31 @@ package logger
 import action.ActionResult
 import action.ActionStatus
 
-class TestLogger {
-    companion object {
-        fun log(id: String, parentId: String, testName: String, actionResult: ActionResult) {
-            val result = actionResult.getStatus()
+/**
+ * Prints the lines of the test steps to the console.
+ *
+ * A line carries the current time, the identifier of the thread, the colored status, the colored
+ * identifier and name of the step. The message of the result, when present, is printed on the next
+ * line in the color of the status. The lines of the steps are printed always: the level of the
+ * framework lines does not filter them.
+ */
+object TestLogger {
+    fun log(id: String, parentId: String, testName: String, actionResult: ActionResult) {
+        val result = actionResult.getStatus()
 
-            val ansiColor = when (result) {
-                ActionStatus.PASSED -> Color.ANSI_BRIGHT_GREEN
-                ActionStatus.FAILED -> Color.ANSI_BRIGHT_RED
-                ActionStatus.BROKEN -> Color.ANSI_BRIGHT_YELLOW
-            }
-
-            var message = ""
-            actionResult.getMessage()?.let {
-                message = "\n${ansiColor}$it${Color.ANSI_RESET}"
-            }
-
-            val dateTime = Logger.getTime()
-            val threadId = Logger.getThreadId()
-            val stepResult = ansiColor + result + Color.ANSI_RESET
-            val stepId = Color.ANSI_BRIGHT_CYAN + parentId + "." + id + Color.ANSI_RESET
-            val stepName = Color.ANSI_BRIGHT_CYAN + testName + Color.ANSI_RESET
-
-            println("$dateTime $threadId $stepResult --> $stepId : $stepName$message")
+        val ansiColor = when (result) {
+            ActionStatus.PASSED -> Color.ANSI_BRIGHT_GREEN
+            ActionStatus.FAILED -> Color.ANSI_BRIGHT_RED
+            ActionStatus.BROKEN -> Color.ANSI_BRIGHT_YELLOW
         }
+
+        val message = actionResult.getMessage()?.let { "\n$ansiColor$it${Color.ANSI_RESET}" }.orEmpty()
+        val dateTime = LogUtils.currentTime()
+        val threadId = LogUtils.currentThreadId()
+        val stepResult = "$ansiColor$result${Color.ANSI_RESET}"
+        val stepId = "${Color.ANSI_BRIGHT_CYAN}$parentId.$id${Color.ANSI_RESET}"
+        val stepName = "${Color.ANSI_BRIGHT_CYAN}$testName${Color.ANSI_RESET}"
+
+        println("$dateTime $threadId $stepResult --> $stepId : $stepName$message")
     }
 }

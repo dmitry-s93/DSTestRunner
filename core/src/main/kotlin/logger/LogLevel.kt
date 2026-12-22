@@ -15,9 +15,15 @@
 
 package logger
 
-enum class LogLevel(val value: Int) {
-    DEBUG(0),
-    INFO(1),
-    WARN(2),
-    ERROR(3)
+/**
+ * The levels of the framework log lines in the order of increasing importance.
+ *
+ * [value] keeps the numeric order of the levels, [ansiColor] is the ANSI sequence that colors the
+ * level in the console.
+ */
+enum class LogLevel(val value: Int, val ansiColor: String) {
+    DEBUG(0, Color.ANSI_WHITE),
+    INFO(1, Color.ANSI_BLUE),
+    WARN(2, Color.ANSI_YELLOW),
+    ERROR(3, Color.ANSI_RED)
 }

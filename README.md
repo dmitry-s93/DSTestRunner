@@ -43,7 +43,7 @@ of the module with the tests.
 
 ## Requirements
 
-- JDK 17 or newer; the project is built and checked on JDK 21. No Java toolchain is pinned in the
+- JDK 19 or newer; the project is built and checked on JDK 21. No Java toolchain is pinned in the
   build scripts
 - Gradle 9.9.4, downloaded automatically by the wrapper (`./gradlew`)
 - Kotlin 2.4.21, the plugin version is set in the `gradle/libs.versions.toml` version catalog

@@ -62,6 +62,7 @@ class MainConfig {
                         "MainConfig"
                     )
                 }
+                Logger.level = LogLevel.entries.firstOrNull { it.value == consoleLogLevel } ?: LogLevel.INFO
                 Logger.info("Session ID: $sessionId")
             } catch (e: org.json.JSONException) {
                 Logger.error("An error occurred while reading the config", "MainConfig")
