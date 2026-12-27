@@ -648,8 +648,9 @@ Notes:
 - an operation that the driver does not implement (`NotImplementedError`) is an `Error`: it is not converted
   to a `BROKEN` step, the test is aborted at that point, the reporters are finished and the other tests of
   the run continue;
-- an unexpected exception in the code of a test (for example `NullPointerException` in a `before` block) also
-  aborts the test, `after` is not executed in this case;
+- an unexpected exception in the code of a test inside a step or inside a block of a composite step is
+  reported as a `BROKEN` step, the step is closed and `after` is still executed; an exception outside a
+  step (for example in `init` before the first step) still aborts the test;
 - the run is over when all the threads are finished, the runner does not change its exit code because of
   failed tests.
 

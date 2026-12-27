@@ -1,0 +1,121 @@
+/* Copyright 2026 DSTestRunner Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package test
+
+import action.ActionData
+import action.ActionResult
+import action.ActionStatus
+import config.MainConfig
+import reporter.ReporterSession
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
+
+/**
+ * The configuration of a stand-in action.
+ *
+ * The lambda of the configuration of a framework action has the action as its receiver and reaches
+ * the test through the outer receiver, so [TestBuilder.optional] can be called there. The stand-in
+ * reproduces that shape: it has no members, so a call inside the lambda goes to the test.
+ */
+internal class TestActionConfig
+
+/**
+ * Builds the data of an atomic step with the given status.
+ *
+ * [function] plays the role of the configuration lambda of an action: it is invoked before the data
+ * is returned, so the test can call [TestBuilder.optional] there.
+ */
+internal fun testAction(
+    status: ActionStatus,
+    name: String = "Action $status",
+    function: (TestActionConfig.() -> Unit)? = null
+): ActionData {
+    function?.invoke(TestActionConfig())
+    val time = System.currentTimeMillis()
+    return ActionData(ActionResult(status), HashMap(), name, time, time)
+}
+
+/** The data of a passing atomic step. */
+internal fun passed(name: String = "Passing step"): ActionData = testAction(ActionStatus.PASSED, name)
+
+/** The data of an atomic step with the given status. */
+internal fun actionData(status: ActionStatus, name: String = "Action $status"): ActionData =
+    testAction(status, name)
+
+/**
+ * A test whose scenario is given by [scenario] and runs in `init`, as the scenarios of the tests of
+ * the framework do.
+ */
+internal fun testBuilder(id: String, scenario: TestBuilder.() -> Unit): TestBuilder =
+    ScenarioTestBuilder(id, scenario)
+
+private class ScenarioTestBuilder(id: String, scenario: TestBuilder.() -> Unit) : TestBuilder(id, "Test $id") {
+    init {
+        scenario()
+    }
+}
+
+/**
+ * Runs [block] with a reporter session that serves [RecordingReporter], and returns the statics to
+ * their previous state afterwards: the list of the reporters of the configuration and the session of
+ * the current thread.
+ */
+internal fun <T> withReporter(block: () -> T): T {
+    val reporters = MainConfig.reporterImpl
+    val previous = reporters.toList()
+    reporters.clear()
+    reporters.add(RecordingReporter::class.java.name)
+    ReporterSession.createSession()
+    try {
+        return block()
+    } finally {
+        ReporterSession.closeSession()
+        reporters.clear()
+        reporters.addAll(previous)
+        RecordingReporter.forgetClosed()
+    }
+}
+
+/**
+ * Runs [block] with [RecordingReporter] in the list of the reporters of the configuration, but
+ * without a session: the code under test creates the session itself, as the worker of the run does.
+ */
+internal fun <T> withReporterConfig(block: () -> T): T {
+    val reporters = MainConfig.reporterImpl
+    val previous = reporters.toList()
+    reporters.clear()
+    reporters.add(RecordingReporter::class.java.name)
+    try {
+        return block()
+    } finally {
+        reporters.clear()
+        reporters.addAll(previous)
+        RecordingReporter.forgetClosed()
+    }
+}
+
+/** Runs [block] with the standard output captured, so the lines of the step log can be checked. */
+internal fun captureOutput(block: () -> Unit): String {
+    val originalOut = System.out
+    val captured = ByteArrayOutputStream()
+    System.setOut(PrintStream(captured, true))
+    try {
+        block()
+    } finally {
+        System.setOut(originalOut)
+    }
+    return captured.toString()
+}
