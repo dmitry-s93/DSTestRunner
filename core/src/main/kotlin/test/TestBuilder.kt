@@ -19,15 +19,14 @@ import action.ActionData
 import action.ActionResult
 import action.ActionStatus
 import action.ImageComparisonData
+import config.ComparisonSettingsProvider
 import config.Localization
-import config.MainConfig
-import config.ScreenshotConfig
 import logger.TestLogger
 import reporter.ReportEmitter
 import test.error.TestFailedError
-import utils.ImageComparison
 import utils.ImageComparisonSettings
-import utils.ScreenshotStorage
+import utils.ScreenshotVerifier
+import utils.StepScreenshotData
 
 /**
  * The base class of a test: describes the scenario of the test with steps and blocks.
@@ -148,20 +147,14 @@ open class TestBuilder(id: String, name: String) {
                 // The failure of the comparison of the screenshots does not stop the test, so the
                 // step of the comparison is optional.
                 context.required = false
-                val comparisonSettings = ImageComparisonSettings(
-                    actualScreenshotDir = ScreenshotConfig.actualScreenshotDir,
-                    baselineScreenshotDir = ScreenshotConfig.baselineScreenshotDir,
-                    saveBaselineIfMissing = ScreenshotConfig.saveBaselineIfMissing,
-                    expandIgnoredAreasByPixels = ScreenshotConfig.expandIgnoredAreasByPixels,
-                    allowableDifference = ScreenshotConfig.allowableDifference,
-                    sessionId = MainConfig.sessionId
-                )
-                val (compareStepResult, compareScreenData) = ImageComparison(
-                    ScreenshotStorage(comparisonSettings, testId, context.path, id),
+                // The settings are taken at the moment of the step, so a change of the
+                // configuration between the steps is seen by the next step.
+                val comparisonSettings: ImageComparisonSettings = ComparisonSettingsProvider().settings()
+                val (compareStepResult, compareScreenData) = ScreenshotVerifier(
+                    StepScreenshotData(testId, context.path, id, screenshot),
                     comparisonSettings,
-                    { key, args -> Localization.get(key, *args) },
-                    screenshot
-                ).compare()
+                    { key, args -> Localization.get(key, *args) }
+                ).verify()
                 stepName += " \uD83D\uDDBC"
                 stepResult = compareStepResult
                 imageComparisonData = compareScreenData

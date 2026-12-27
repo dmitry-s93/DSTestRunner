@@ -312,6 +312,94 @@ class StepEventsTest {
         }
     }
 
+    @Test
+    fun failedStepWithScreenshotIsNotCompared() {
+        withScreenshotDirs(actualDir.toString(), baselineDir.toString()) {
+            val reporter = withReporters(RecordingReporter::class.java.name) {
+                testBuilder("TEST_FAILED_SHOT") {
+                    steps {
+                        step(
+                            "01",
+                            ActionData(
+                                ActionResult(ActionStatus.FAILED, "boom"),
+                                hashMapOf(),
+                                "Shot",
+                                5000L,
+                                6000L,
+                                ScreenshotData(createImage(), emptySet(), emptySet())
+                            )
+                        )
+                    }
+                }
+                RecordingReporter.forTest("TEST_FAILED_SHOT")
+            }
+
+            val finish = assertNotNull(reporter.step("TEST_FAILED_SHOT.01"))
+            assertEquals(ActionStatus.FAILED, finish.status)
+            assertTrue(
+                finish.artifacts.filterIsInstance<ImageComparisonArtifact>().isEmpty(),
+                "A failed step must not be compared with its baseline"
+            )
+            assertEquals(
+                "Shot",
+                finish.name,
+                "The name of a failed step must not carry the sign of the comparison"
+            )
+        }
+    }
+
+    @Test
+    fun stepWithoutScreenshotIsNotCompared() {
+        withScreenshotDirs(actualDir.toString(), baselineDir.toString()) {
+            val reporter = withReporters(RecordingReporter::class.java.name) {
+                testBuilder("TEST_WITHOUT_SHOT") {
+                    steps {
+                        step(
+                            "01",
+                            ActionData(
+                                ActionResult(ActionStatus.PASSED),
+                                hashMapOf(),
+                                "Shot",
+                                5000L,
+                                6000L,
+                                ScreenshotData(createImage(), emptySet(), emptySet())
+                            )
+                        )
+                        step(
+                            "02",
+                            ActionData(
+                                ActionResult(ActionStatus.PASSED),
+                                hashMapOf(),
+                                "No shot",
+                                7000L,
+                                8000L
+                            )
+                        )
+                    }
+                }
+                RecordingReporter.forTest("TEST_WITHOUT_SHOT")
+            }
+
+            val withScreenshot = assertNotNull(reporter.step("TEST_WITHOUT_SHOT.01"))
+            assertEquals(
+                "Shot \uD83D\uDDBC",
+                withScreenshot.name,
+                "A passing step with a screenshot must be compared"
+            )
+            assertEquals(
+                1,
+                withScreenshot.artifacts.filterIsInstance<ImageComparisonArtifact>().size
+            )
+            val withoutScreenshot = assertNotNull(reporter.step("TEST_WITHOUT_SHOT.02"))
+            assertEquals(ActionStatus.PASSED, withoutScreenshot.status)
+            assertTrue(
+                withoutScreenshot.artifacts.filterIsInstance<ImageComparisonArtifact>().isEmpty(),
+                "A step without a screenshot must not be compared"
+            )
+            assertEquals("No shot", withoutScreenshot.name)
+        }
+    }
+
     // --- Finish of a step that fails ---
 
     @Test
