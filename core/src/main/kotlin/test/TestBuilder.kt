@@ -23,7 +23,7 @@ import config.Localization
 import config.MainConfig
 import config.ScreenshotConfig
 import logger.TestLogger
-import reporter.ReporterHelper
+import reporter.ReportEmitter
 import test.error.TestFailedError
 import utils.ImageComparison
 import utils.ImageComparisonSettings
@@ -62,7 +62,7 @@ open class TestBuilder(id: String, name: String) {
         testId = id
         testName = name
         pushContext(StepContext(path = testId))
-        ReporterHelper.setTestInfo(testId, testName)
+        ReportEmitter.setTestInfo(testId, testName)
     }
 
     fun before(function: () -> Unit) {
@@ -136,9 +136,15 @@ open class TestBuilder(id: String, name: String) {
         val screenshot = actionData.screenshot
         val startTime = actionData.startTime
         var stopTime = actionData.stopTime
-        if (context.hook == null || stepResult.getStatus() != ActionStatus.PASSED) {
-            var imageComparisonData: ImageComparisonData? = null
-            if (screenshot != null && stepResult.getStatus() == ActionStatus.PASSED) {
+        // The name of the start event keeps the name of the action: the sign of the comparison is
+        // added to the name of the step later, after the comparison of the screenshots.
+        val startEventName = stepName
+        val startReported = isReported(context.hook, stepResult.getStatus())
+        if (startReported)
+            ReportEmitter.stepStarted(id, context.path, startEventName, startTime, isContainer = false)
+        var imageComparisonData: ImageComparisonData? = null
+        try {
+            if (startReported && screenshot != null && stepResult.getStatus() == ActionStatus.PASSED) {
                 // The failure of the comparison of the screenshots does not stop the test, so the
                 // step of the comparison is optional.
                 context.required = false
@@ -161,7 +167,21 @@ open class TestBuilder(id: String, name: String) {
                 imageComparisonData = compareScreenData
                 stopTime = System.currentTimeMillis()
             }
-            ReporterHelper.addStep(id, context.path, stepName, stepParams, stepResult, imageComparisonData, startTime, stopTime)
+        } finally {
+            // The finish of the step is emitted in `finally`, so an error of the comparison of the
+            // screenshots still leaves the step with its finish event.
+            if (isReported(context.hook, stepResult.getStatus())) {
+                ReportEmitter.stepFinished(
+                    id,
+                    context.path,
+                    stepName,
+                    stepParams,
+                    stepResult,
+                    imageComparisonData,
+                    startTime,
+                    stopTime
+                )
+            }
         }
         TestLogger.log(id, context.path, stepName, stepResult)
         name = ""
@@ -183,6 +203,11 @@ open class TestBuilder(id: String, name: String) {
         parent.required = true
         pushContext(context)
         val startTime = System.currentTimeMillis()
+        // The status of a composite step is known only when it is closed, so the start of a step of
+        // a hook is emitted together with its finish: a passing step of a hook has neither.
+        val startReported = parent.hook == null
+        if (startReported)
+            ReportEmitter.stepStarted(id, parent.path, name, startTime, isContainer = true)
         var criticalError: Throwable? = null
         try {
             function()
@@ -198,7 +223,7 @@ open class TestBuilder(id: String, name: String) {
         } finally {
             try {
                 if (criticalError == null)
-                    closeCompositeStep(parent, context, id, name, startTime)
+                    closeCompositeStep(parent, context, id, name, startTime, startReported)
             } finally {
                 popContext()
             }
@@ -219,17 +244,41 @@ open class TestBuilder(id: String, name: String) {
         context: StepContext,
         id: String,
         name: String,
-        startTime: Long
+        startTime: Long,
+        startReported: Boolean
     ) {
         val stopTime = System.currentTimeMillis()
         if (context.ownFailure)
             markBroken(context)
         val status = context.status
         TestLogger.log(id, parent.path, name, ActionResult(status))
-        if (parent.hook == null || status != ActionStatus.PASSED)
-            ReporterHelper.addStep(id, parent.path, name, HashMap(), ActionResult(status), null, startTime, stopTime)
+        if (isReported(parent.hook, status)) {
+            if (!startReported)
+                ReportEmitter.stepStarted(id, parent.path, name, startTime, isContainer = true)
+            ReportEmitter.stepFinished(
+                id,
+                parent.path,
+                name,
+                HashMap(),
+                ActionResult(status),
+                null,
+                startTime,
+                stopTime
+            )
+        }
         if (status > parent.status)
             parent.status = status
+    }
+
+    /**
+     * Returns true when a step with the given status of the given hook is reported: the steps of the
+     * test itself are always reported, the steps of `before` and `after` only when they failed.
+     *
+     * The start and the finish of a step are emitted by the same condition, so a passing step of a
+     * hook has neither of the events.
+     */
+    private fun isReported(hook: StepHook?, status: ActionStatus): Boolean {
+        return hook == null || status != ActionStatus.PASSED
     }
 
     /**

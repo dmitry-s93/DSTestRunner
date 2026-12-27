@@ -74,17 +74,21 @@ private class ScenarioTestBuilder(id: String, scenario: TestBuilder.() -> Unit) 
  * the current thread.
  */
 internal fun <T> withReporter(block: () -> T): T {
-    val reporters = MainConfig.reporterImpl
-    val previous = reporters.toList()
-    reporters.clear()
-    reporters.add(RecordingReporter::class.java.name)
+    return withReporterConfig {
+        withReporterSession(block)
+    }
+}
+
+/**
+ * Runs [block] with a session created for the reporters that the configuration already holds, and
+ * closes the session afterwards.
+ */
+internal fun <T> withReporterSession(block: () -> T): T {
     ReporterSession.createSession()
     try {
         return block()
     } finally {
         ReporterSession.closeSession()
-        reporters.clear()
-        reporters.addAll(previous)
         RecordingReporter.forgetClosed()
     }
 }

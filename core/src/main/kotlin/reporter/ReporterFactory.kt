@@ -17,11 +17,16 @@ package reporter
 
 import logger.Logger
 
+/**
+ * Creates the receivers of the reports by the class names listed in `Main.reporterImpl`.
+ *
+ * A receiver is created by reflection, so its class must have a no-argument constructor.
+ */
 class ReporterFactory {
-    fun createReporter(className: String): Reporter {
+    fun createReporter(className: String): ReportReceiver {
         try {
             val reporterClass = Class.forName(className)
-            return reporterClass.getDeclaredConstructor().newInstance() as Reporter
+            return reporterClass.getDeclaredConstructor().newInstance() as ReportReceiver
         } catch (e: ClassNotFoundException) {
             Logger.error("Could not find class '$className'", "createReporter")
             throw ClassNotFoundException()

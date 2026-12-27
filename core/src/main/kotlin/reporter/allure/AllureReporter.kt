@@ -15,17 +15,18 @@
 
 package reporter.allure
 
-import action.ActionResult
 import action.ActionStatus
 import action.ImageComparisonData
 import config.Localization
-import config.ScreenshotConfig
 import config.reporter.AllureReporterConfig
 import logger.Logger
 import org.json.JSONArray
 import org.json.JSONObject
-import reporter.Reporter
+import reporter.ErrorScreenshotArtifact
+import reporter.ImageComparisonArtifact
+import reporter.ReportReceiver
 import reporter.ReporterSession
+import reporter.StepFinishedEvent
 import utils.EncodedImage
 import utils.ImageFormat
 import utils.ImageUtils
@@ -38,7 +39,7 @@ import java.util.*
 
 
 @Suppress("unused")
-class AllureReporter : Reporter {
+class AllureReporter : ReportReceiver {
     private lateinit var testId: String
     private lateinit var testName: String
     private var startTime: Long = 0
@@ -56,37 +57,29 @@ class AllureReporter : Reporter {
         this.startTime = System.currentTimeMillis()
     }
 
-    override fun addStep(
-        id: String,
-        parentId: String,
-        name: String,
-        parameters: HashMap<String, String>,
-        actionResult: ActionResult,
-        imageComparisonData: ImageComparisonData?,
-        startTime: Long,
-        stopTime: Long
-    ) {
+    override fun stepFinished(event: StepFinishedEvent) {
+        val id = event.id
+        val parentId = event.parentId
+        val name = event.name
+        val status = event.status
+        val comparison = event.artifacts.filterIsInstance<ImageComparisonArtifact>().firstOrNull()
+        val errorScreenshot = event.artifacts.filterIsInstance<ErrorScreenshotArtifact>().firstOrNull()
         val step = JSONObject()
-        val status = actionResult.getStatus()
-        val attachments = imageComparisonData?.let { getScreenDataAttachments(it) } ?: getErrorImageAttachment(actionResult, "$parentId.$id")
-        imageComparisonData?.let { imagesData ->
-            imagesData.actualImagePath?.let { parameters["actualImagePath"] = it }
-            imagesData.baselineImagePath?.let {  parameters["baselineImagePath"] = it }
-            imagesData.diffImagePath?.let { parameters["diffImagePath"] = it }
-        }
+        val attachments = comparison?.let { getScreenDataAttachments(it.comparison) }
+            ?: getErrorImageAttachment(errorScreenshot)
         with(step) {
             put("name", name)
             put("status", getStatus(status))
             if (status == ActionStatus.FAILED || status == ActionStatus.BROKEN) {
-                put("statusDetails", getStatusDetails(actionResult))
+                put("statusDetails", getStatusDetails(event.message, event.trace))
                 if (status > testStatus)
                     testStatus = status
             }
             put("stage", "finished")
             put("attachments", attachments)
-            put("parameters", getParameters(parameters))
-            put("start", startTime)
-            put("stop", stopTime)
+            put("parameters", getParameters(event.parameters))
+            put("start", event.startTime)
+            put("stop", event.stopTime)
         }
         if (!steps.containsKey(parentId))
             steps[parentId] = LinkedHashMap()
@@ -203,19 +196,19 @@ class AllureReporter : Reporter {
         }
     }
 
-    private fun getStatusDetails(result: ActionResult): JSONObject {
+    private fun getStatusDetails(message: String?, trace: String?): JSONObject {
         val statusDetails = JSONObject()
         with(statusDetails) {
             put("known", false)
             put("muted", false)
             put("flaky", false)
-            put("message", result.getMessage())
-            put("trace", result.getTrace())
+            put("message", message)
+            put("trace", trace)
         }
         return statusDetails
     }
 
-    private fun getParameters(parameters: HashMap<String, String>): JSONArray {
+    private fun getParameters(parameters: Map<String, String>): JSONArray {
         val jsonArray = JSONArray()
         parameters.forEach {
             jsonArray.put(
@@ -228,19 +221,15 @@ class AllureReporter : Reporter {
         return jsonArray
     }
 
-    private fun getErrorImageAttachment(actionResult: ActionResult, stepId: String): JSONArray {
+    /**
+     * Builds the attachment of the error screenshot of a step. The screenshot comes already encoded
+     * in the event of the step, so the format of the bytes is the format of the attachment.
+     */
+    private fun getErrorImageAttachment(errorScreenshot: ErrorScreenshotArtifact?): JSONArray {
         val attachments = JSONArray()
-        val errorImage = actionResult.getErrorImage()
-        if (errorImage != null) {
-            val encodedImage = ImageUtils().encodeErrorScreenshot(
-                errorImage,
-                ScreenshotConfig.errorScreenshotFormat,
-                ScreenshotConfig.errorScreenshotQuality,
-                stepId
-            )
-            if (encodedImage != null)
-                attachments.put(saveAttachment(Localization.get("AllureReporter.ErrorScreenshot"), encodedImage))
-        }
+        val encodedImage = errorScreenshot?.image
+        if (encodedImage != null)
+            attachments.put(saveAttachment(Localization.get("AllureReporter.ErrorScreenshot"), encodedImage))
         return attachments
     }
 

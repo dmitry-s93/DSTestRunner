@@ -15,9 +15,8 @@
 
 package reporter.database
 
-import action.ActionResult
+import action.ActionStatus
 import action.ImageComparisonData
-import config.ScreenshotConfig
 import config.reporter.DatabaseReporterConfig
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
@@ -30,13 +29,16 @@ import org.jetbrains.exposed.sql.VarCharColumnType
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
-import reporter.Reporter
-import utils.ImageUtils
+import reporter.ErrorScreenshotArtifact
+import reporter.ImageComparisonArtifact
+import reporter.ReportReceiver
+import reporter.StepFinishedEvent
+import utils.EncodedImage
 import java.util.UUID
 
 
 @Suppress("unused")
-class DatabaseReporter : Reporter {
+class DatabaseReporter : ReportReceiver {
     private lateinit var testId: String
     private lateinit var testName: String
     private lateinit var testStartTime: Instant
@@ -48,10 +50,13 @@ class DatabaseReporter : Reporter {
 
     class Step(
         val name: String,
-        val result: ActionResult,
-        val parameters: HashMap<String, String>,
+        val status: ActionStatus,
+        val message: String?,
+        val trace: String?,
+        val parameters: Map<String, String>,
         val startTime: Instant,
         val stopTime: Instant,
+        val errorScreenshot: EncodedImage?,
         val imageComparisonData: ImageComparisonData?
     )
 
@@ -77,31 +82,27 @@ class DatabaseReporter : Reporter {
         }
     }
 
-    override fun addStep(
-        id: String,
-        parentId: String,
-        name: String,
-        parameters: HashMap<String, String>,
-        actionResult: ActionResult,
-        imageComparisonData: ImageComparisonData?,
-        startTime: Long,
-        stopTime: Long
-    ) {
+    override fun stepFinished(event: StepFinishedEvent) {
+        val parentId = event.parentId
+        val id = event.id
         if (!steps.containsKey(parentId))
             steps[parentId] = LinkedHashMap()
         if (steps[parentId]?.containsKey("$parentId.$id") == true)
             Logger.warning("Duplicate step ID: $parentId.$id", "DatabaseReporter")
 
         val step = Step(
-            name = name,
-            result = actionResult,
-            parameters = parameters,
-            imageComparisonData = imageComparisonData,
-            startTime = fromEpochMilliseconds(startTime),
-            stopTime = fromEpochMilliseconds(stopTime)
+            name = event.name,
+            status = event.status,
+            message = event.message,
+            trace = event.trace,
+            parameters = event.parameters,
+            startTime = fromEpochMilliseconds(event.startTime),
+            stopTime = fromEpochMilliseconds(event.stopTime),
+            errorScreenshot = event.artifacts.filterIsInstance<ErrorScreenshotArtifact>().firstOrNull()?.image,
+            imageComparisonData = event.artifacts.filterIsInstance<ImageComparisonArtifact>().firstOrNull()?.comparison
         )
 
-        steps[parentId]?.put("$parentId.$id", step)
+        steps[parentId]?.put(event.path, step)
 
         if (parentId == testId) {
             transaction {
@@ -148,11 +149,11 @@ class DatabaseReporter : Reporter {
                 table[identifierRow] = truncateString(stepItem.key, identifierRow)
                 table[nameRow] = truncateString(step.name, nameRow)
                 // A container has no stored status: it is computed from its leaves when read.
-                table[statusRow] = if (isContainer) null else step.result.getStatus().name
+                table[statusRow] = if (isContainer) null else step.status.name
                 table[comparisonMismatchRow] = comparisonMismatch
                 table[isComparisonStepRow] = isComparisonStep
-                table[messageRow] = step.result.getMessage()
-                table[traceRow] = step.result.getTrace()
+                table[messageRow] = step.message
+                table[traceRow] = step.trace
                 table[startTimeRow] = step.startTime
                 table[endTimeRow] = step.stopTime
             }
@@ -165,18 +166,10 @@ class DatabaseReporter : Reporter {
                 }
             }
 
-            step.result.getErrorImage()?.let { image ->
-                val encodedImage = ImageUtils().encodeErrorScreenshot(
-                    image,
-                    ScreenshotConfig.errorScreenshotFormat,
-                    ScreenshotConfig.errorScreenshotQuality,
-                    stepItem.key
-                )
-                if (encodedImage != null) {
-                    ErrorImagesTable.insert { table ->
-                        table[stepIdRow] = stepId
-                        table[imageRow] = encodedImage.bytes
-                    }
+            step.errorScreenshot?.let { encodedImage ->
+                ErrorImagesTable.insert { table ->
+                    table[stepIdRow] = stepId
+                    table[imageRow] = encodedImage.bytes
                 }
             }
 
