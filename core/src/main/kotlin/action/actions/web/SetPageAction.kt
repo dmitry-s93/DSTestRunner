@@ -86,7 +86,7 @@ fun setPage(page: Page, function: (SetPageAction.() -> Unit)? = null): ActionDat
     function?.invoke(action)
     val result = action.execute()
     val parameters = action.getParameters()
-    val name = action.getName()
+    val name = action.run { customName.ifEmpty { getName() } }
     val stopTime = System.currentTimeMillis()
     return ActionData(result, parameters, name, startTime, stopTime)
 }

@@ -17,6 +17,7 @@ package test
 
 import action.ActionData
 import action.ActionResult
+import action.ActionReturn
 import action.ActionStatus
 import action.ImageComparisonData
 import config.ComparisonSettingsProvider
@@ -55,7 +56,20 @@ open class TestBuilder(id: String, name: String) {
     /** The contexts of the levels of nesting; the context of the test is the first one. */
     private val stepContexts: ArrayDeque<StepContext> = ArrayDeque()
 
-    var name: String = ""
+    /**
+     * The name of the step as it is written in the block of an action.
+     *
+     * The property is the channel through which the assignment `name = "…"` of the block of an
+     * action reaches the action itself: the value is kept in [ActionReturn.customName] of the
+     * action, so the name belongs to the action and not to the test. An action that fails before
+     * the data of the step is built carries its own name with it and does not hand it to the next
+     * step. An empty value means that the step keeps the default name of the action.
+     */
+    var ActionReturn.name: String
+        get() = customName
+        set(value) {
+            customName = value
+        }
 
     init {
         testId = id
@@ -121,12 +135,17 @@ open class TestBuilder(id: String, name: String) {
         }
     }
 
-    fun step(id: String, actionData: ActionData) {
+    /**
+     * Executes an atomic step.
+     *
+     * The name of the step is [name] when it is not empty, otherwise the name of the action that
+     * the data carries. The value is taken as it is written: it is neither trimmed nor normalized.
+     * The name is not kept anywhere after the step, so the next step takes its own name.
+     */
+    fun step(id: String, actionData: ActionData, name: String = "") {
         val context = currentContext
-        if (isScenarioFinished(context)) {
-            name = ""
+        if (isScenarioFinished(context))
             return
-        }
         var stepName = name
         if (stepName.isEmpty())
             stepName = actionData.actionName
@@ -177,7 +196,6 @@ open class TestBuilder(id: String, name: String) {
             }
         }
         TestLogger.log(id, context.path, stepName, stepResult)
-        name = ""
         if (stepResult.getStatus() > context.status)
             context.status = stepResult.getStatus()
         val stepRequired = context.required

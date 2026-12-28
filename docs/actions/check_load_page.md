@@ -46,12 +46,11 @@ step("03", checkLoadPage(mainPage) {
 
 // Takes a screenshot of one element and renames the step
 step("04", checkLoadPage(mainPage) {
-    name = "Main page with the sidebar"
     takeScreenshot {
         longScreenshot = false
         elementScreenshot(mainPage.sidebar)
     }
-})
+}, name = "Main page with the sidebar")
 ```
 
 ## Notes

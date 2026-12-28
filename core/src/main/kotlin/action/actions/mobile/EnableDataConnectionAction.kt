@@ -33,7 +33,7 @@ fun enableDataConnection(function: (EnableDataConnectionAction.() -> Unit)? = nu
     function?.invoke(action)
     val result = action.execute()
     val parameters = action.getParameters()
-    val name = action.getName()
+    val name = action.run { customName.ifEmpty { getName() } }
     val stopTime = System.currentTimeMillis()
     return ActionData(result, parameters, name, startTime, stopTime)
 }

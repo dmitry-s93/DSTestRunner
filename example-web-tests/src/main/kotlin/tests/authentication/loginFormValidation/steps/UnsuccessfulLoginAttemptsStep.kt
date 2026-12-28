@@ -24,9 +24,7 @@ fun unsuccessfulLoginAttempts(id: String, stepName: String, test: Any) {
                         step("03", setFieldValue(loginPage.usernameEdit, standardUser.login))
                         step("04", setFieldValue(loginPage.passwordEdit, "wrong_password"))
                         step("05", click(loginPage.loginButton))
-                        step("06", checkLoadPage(loginPage) {
-                            name = "Stayed on the login page"
-                        })
+                        step("06", checkLoadPage(loginPage), name = "Stayed on the login page")
                         step("07", checkElementValue(loginPage.errorMessage, userPasswordNotMatchMessage))
                     }
                 }
@@ -38,9 +36,7 @@ fun unsuccessfulLoginAttempts(id: String, stepName: String, test: Any) {
                         step("03", setFieldValue(loginPage.usernameEdit, lockedUser.login))
                         step("04", setFieldValue(loginPage.passwordEdit, lockedUser.password))
                         step("05", click(loginPage.loginButton))
-                        step("06", checkLoadPage(loginPage) {
-                            name = "Stayed on the login page"
-                        })
+                        step("06", checkLoadPage(loginPage), name = "Stayed on the login page")
                         step("07", checkElementValue(loginPage.errorMessage, userLockedMessage))
                     }
                 }

@@ -54,7 +54,7 @@ fun importUser(name: String, prefix: String, function: (ImportUserAction.() -> U
     function?.invoke(action)
     val result = action.execute()
     val parameters = action.getParameters()
-    val actionName = action.getName()
+    val actionName = action.run { customName.ifEmpty { getName() } }
     val stopTime = System.currentTimeMillis()
     return ActionData(result, parameters, actionName, startTime, stopTime)
 }

@@ -124,15 +124,19 @@ the identifiers of the parent steps, for example `TEST_01.01.03`. Identifiers mu
 steps of one parent, a duplicate is written with the warning `Duplicate step ID` in the log.
 
 The name of a step is the default name of the action (for example `Clicking on the element "Login"`), it is
-built from the action and its parameters. The name is changed by the `name` property:
+built from the action and its parameters. The name is set by the `name` parameter of `step(...)`:
 
 ```kotlin
-step("01", checkLoadPage(loginPage) {
-    name = "Stayed on the login page"
-})
+step("01", checkLoadPage(loginPage), name = "Stayed on the login page")
 ```
 
-`name` sets the name of the next step only, after the step it is cleared.
+The `name` parameter of `step(...)` is used for the step of that call only and is empty by default, so a
+step without the parameter keeps the default name of its action. An empty value means no name as well, and
+the value is used as it is written: the leading and the trailing spaces are kept.
+
+The older syntax `name = "…"` in the block of the action is deprecated: it keeps working for the existing
+tests, but new tests set the name with the `name` parameter of `step(...)`, which also wins over the name
+of the block.
 
 The parameters of an action are set in the block of the action:
 

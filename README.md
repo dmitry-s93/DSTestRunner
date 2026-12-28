@@ -201,11 +201,12 @@ The `init` block of the test contains the parts of the test:
 - `after { }` — completion steps, they are executed after the main steps;
 - `step("<step_id>", <action>)` — a step with an action, the action is a function call such as
   `click(element)`, `setPage(page)`, `checkLoadPage(page)`;
+- `step("<step_id>", <action>, name = "<name>")` — the same step with the name of the step instead of the
+  default name of the action;
 - `step("<step_id>", "<name>") { }` — a composite step, it may contain other steps and `steps { }` blocks;
 - `steps { }` inside a composite step, the steps of the block are not executed if a required step inside
   it has failed;
-- `optional()` — makes the step optional, the failure of an optional step does not stop the test;
-- `name = "..."` — sets the name of the next step.
+- `optional()` — makes the step optional, the failure of an optional step does not stop the test.
 
 Step identifiers form the step path in the report, for example `TEST_01.01.02`.
 
