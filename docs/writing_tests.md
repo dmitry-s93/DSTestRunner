@@ -111,12 +111,28 @@ step("01", click(loginPage.loginButton))
 
 // A composite step with nested steps
 step("01", "Login and logout") {
-    steps {
-        step("01", setFieldValue(loginPage.usernameEdit, "{user_login}"))
-        step("02", setFieldValue(loginPage.passwordEdit, "{user_password}"))
-        step("03", click(loginPage.loginButton))
-    }
+    step("01", setFieldValue(loginPage.usernameEdit, "{user_login}"))
+    step("02", setFieldValue(loginPage.passwordEdit, "{user_password}"))
+    step("03", click(loginPage.loginButton))
 }
+```
+
+The nested steps are called in the body of the composite step: the failure of a required nested step stops
+the rest of the nested steps of the step, and the block `after` of the step still runs. No wrapper around
+the nested steps is needed: the deprecated wrapper of the older syntax is described in
+[Optional steps and composite steps](#optional-steps-and-composite-steps).
+
+A step is required by default: a `FAILED` or `BROKEN` step stops the test. The parameter `optional` of
+`step(...)` makes the step optional:
+
+```kotlin
+// An optional composite step
+step("02", "Negative case", optional = true) {
+    step("01", click(loginPage.loginButton))
+}
+
+// An optional step with an action
+step("03", checkElementValue(loginPage.errorMessage, "Invalid credentials"), optional = true)
 ```
 
 The identifier of a step is a part of the step path in the report: the identifier of the test followed by
@@ -124,15 +140,19 @@ the identifiers of the parent steps, for example `TEST_01.01.03`. Identifiers mu
 steps of one parent, a duplicate is written with the warning `Duplicate step ID` in the log.
 
 The name of a step is the default name of the action (for example `Clicking on the element "Login"`), it is
-built from the action and its parameters. The name is changed by the `name` property:
+built from the action and its parameters. The name is set by the `name` parameter of `step(...)`:
 
 ```kotlin
-step("01", checkLoadPage(loginPage) {
-    name = "Stayed on the login page"
-})
+step("01", checkLoadPage(loginPage), name = "Stayed on the login page")
 ```
 
-`name` sets the name of the next step only, after the step it is cleared.
+The `name` parameter of `step(...)` is used for the step of that call only and is empty by default, so a
+step without the parameter keeps the default name of its action. An empty value means no name as well, and
+the value is used as it is written: the leading and the trailing spaces are kept.
+
+The older syntax `name = "…"` in the block of the action is deprecated: it keeps working for the existing
+tests, but new tests set the name with the `name` parameter of `step(...)`, which also wins over the name
+of the block.
 
 The parameters of an action are set in the block of the action:
 
@@ -151,11 +171,9 @@ class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
             step("01_before", openBrowser(loginPage))
             step("02_before", checkLoadPage(loginPage))
         }
-        steps {
-            step("01", setFieldValue(loginPage.usernameEdit, "{user_login}"))
-            step("02", setFieldValue(loginPage.passwordEdit, "{user_password}"))
-            step("03", click(loginPage.loginButton))
-        }
+        step("01", setFieldValue(loginPage.usernameEdit, "{user_login}"))
+        step("02", setFieldValue(loginPage.passwordEdit, "{user_password}"))
+        step("03", click(loginPage.loginButton))
         after {
             step("01_after", closeBrowser())
         }
@@ -165,17 +183,17 @@ class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
 
 | Block | When it is executed | What happens when a required step fails |
 |-------|---------------------|------------------------------------------|
-| `before { }` | Before the steps of the test | The `steps` blocks of the test are skipped, `after` is still executed |
-| `steps { }` | The steps of the test | The rest of the steps of the block is skipped, `after` is still executed |
+| `before { }` | Before the steps of the test | The steps of the test are skipped, `after` is still executed |
+| the steps of the test | The steps of the test | The rest of the steps is skipped, `after` is still executed |
 | `after { }` | After the steps of the test, always | Nothing, the test is over |
 
 Notes:
 
-- the blocks are plain code that is executed one after another, `before`, `steps` and `after` are not
-  separate phases of the runner: the open browser session, the page and the values of the test storage are
-  the same for all three blocks;
+- the blocks are plain code that is executed one after another, `before`, the steps of the test and `after`
+  are not separate phases of the runner: the open browser session, the page and the values of the test
+  storage are the same for all three blocks;
 - the steps of `before` and `after` are **not** added to the reports when they pass, only a failed step of
-  `before` or `after` is added; the steps of `steps` are always added;
+  `before` or `after` is added; the steps of the test itself are always added;
 - the steps of `before` and `after` are still logged to the console;
 - an open driver session is closed by `closeBrowser` or `closeApp` in `after`: when a session is left open,
   the next test in the same thread closes it with the warning `An open driver session was detected. It
@@ -183,35 +201,52 @@ Notes:
 
 ## Optional steps and composite steps
 
-The failure of a step of the `steps` block stops the test. An optional step does not:
+The failure of a required step stops the test. An optional step does not:
 
 ```kotlin
-steps {
-    step("01", setFieldValue(loginPage.usernameEdit, "{user_login}"))
+step("01", setFieldValue(loginPage.usernameEdit, "{user_login}"))
 
-    step("02", "Negative case") {
-        optional()
-        steps {
-            step("01", click(loginPage.loginButton))
-            step("02", checkElementValue(loginPage.errorMessage, "Invalid credentials"))
-        }
-    }
-
-    // the test continues after the optional step
-    step("03", click(loginPage.loginButton))
+step("02", "Negative case", optional = true) {
+    step("01", click(loginPage.loginButton))
+    step("02", checkElementValue(loginPage.errorMessage, "Invalid credentials"))
 }
+
+// the test continues after the optional step
+step("03", click(loginPage.loginButton))
 ```
 
 Notes:
 
-- `optional()` makes the next step optional: a `FAILED` or `BROKEN` step is written to the report and the
-  test goes on instead of stopping; the status of the test is still the worst status of its steps, so a
-  failed optional step makes the test failed;
-- `optional()` inside a composite step (before the `steps` block) makes the whole composite step optional:
-  the steps inside it still stop the composite step, but the test continues;
-- the `steps { }` block inside a composite step stops at the first failure, the following steps of the block
-  are not executed;
+- the parameter `optional` of `step(...)` makes the step optional: a `FAILED` or `BROKEN` step is written to
+  the report and the test goes on instead of stopping; the status of the test is still the worst status of
+  its steps, so a failed optional step makes the test failed;
+- the parameter `optional` of a composite step makes the whole composite step optional: the steps inside it
+  still stop the composite step, but the test continues;
+- the parameter `optional` of a step with an action makes that action optional:
+  `step("04", checkElementValue(loginPage.errorMessage, "Invalid credentials"), optional = true)`;
+- the nested steps of a composite step stop at the first failure, the following nested steps are not
+  executed;
 - the steps of the skipped part are not written to the report at all: they were not executed.
+
+The older syntax is deprecated: the wrapper `steps { }` around the nested steps of a composite step and the
+call `optional()` that makes the next step optional. Both keep working for the existing tests, but a new
+test calls the nested steps in the body of the composite step and passes `optional = true` to `step(...)`:
+
+```kotlin
+// deprecated: the wrapper around the nested steps and the call that makes the step optional
+step("02", "Negative case") {
+    optional()
+    steps {
+        step("01", click(loginPage.loginButton))
+    }
+}
+```
+
+The deprecated `optional()` is applied to the step of the call only in two places: in the body of a
+composite step before its nested steps (the composite step itself) and in the block of an action (that
+action). A call in any other place, for example before a step, inside the `steps { }` block or after a
+nested step has already been started, is ignored and writes a warning to the log with the path of the step:
+the step is made optional by the parameter `optional` only.
 
 ## Reusable steps
 
@@ -239,11 +274,8 @@ fun TestBuilder.login(userLogin: String, userPassword: String) {
 The function is called inside a composite step, so its steps get their own part of the step path:
 
 ```kotlin
-steps {
-    step("01", "Login") {
-        optional()
-        login("{user_login}", "{user_password}")
-    }
+step("01", "Login", optional = true) {
+    login("{user_login}", "{user_password}")
 }
 ```
 
@@ -648,8 +680,9 @@ Notes:
 - an operation that the driver does not implement (`NotImplementedError`) is an `Error`: it is not converted
   to a `BROKEN` step, the test is aborted at that point, the reporters are finished and the other tests of
   the run continue;
-- an unexpected exception in the code of a test (for example `NullPointerException` in a `before` block) also
-  aborts the test, `after` is not executed in this case;
+- an unexpected exception in the code of a test inside a step or inside a block of a composite step is
+  reported as a `BROKEN` step, the step is closed and `after` is still executed; an exception outside a
+  step (for example in `init` before the first step) still aborts the test;
 - the run is over when all the threads are finished, the runner does not change its exit code because of
   failed tests.
 

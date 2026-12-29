@@ -250,7 +250,7 @@ fun checkLoadPage(page: Page, function: (CheckLoadPageAction.() -> Unit)? = null
     function?.invoke(action)
     val result = action.execute()
     val parameters = action.getParameters()
-    val name = action.getName()
+    val name = action.run { customName.ifEmpty { getName() } }
     val screenshot = action.getScreenshot()
     val stopTime = System.currentTimeMillis()
     return ActionData(result, parameters, name, startTime, stopTime, screenshot = screenshot)

@@ -78,7 +78,7 @@ step("02", setFieldValue(loginPage.usernameEdit, standardUser.login) {
 Rules that apply to all actions:
 
 - the `step("<step_id>", <action>)` call executes the action immediately and passes its result to the
-  reporters; a failed required step stops the test, an optional step (`optional()`) does not;
+  reporters; a failed required step stops the test, an optional step (`optional = true`) does not;
 - an action returns `PASSED` when the operation is done, `FAILED` when the check did not pass (an element
   is missing, a value does not match) and `BROKEN` when the operation itself could not be performed (an
   exception in the driver, an empty locator, a locator type not supported by the driver);

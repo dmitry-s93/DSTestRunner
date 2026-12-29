@@ -21,6 +21,16 @@ import logger.Logger
 import java.awt.image.BufferedImage
 
 open class ActionReturn {
+    /**
+     * The name of the step that overrides the default name of the action.
+     *
+     * The name is set in the block of the action, for example `click(element) { name = "Login" }`.
+     * An empty value means that the step keeps the default name of the action. The action itself
+     * does not read this property: the function that builds the data of the step takes it into the
+     * name of the step.
+     */
+    var customName: String = ""
+
     open fun pass(): ActionResult {
         return ActionResult(ActionStatus.PASSED, null)
     }

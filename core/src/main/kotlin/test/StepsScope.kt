@@ -1,4 +1,4 @@
-/* Copyright 2023 DSTestRunner Contributors
+/* Copyright 2026 DSTestRunner Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,23 +13,13 @@
  * limitations under the License.
  */
 
-package reporter
+package test
 
-import action.ActionResult
-import action.ImageComparisonData
-
-interface Reporter {
-    fun setTestInfo(testId: String, testName: String)
-    fun addStep(
-        id: String,
-        parentId: String,
-        name: String,
-        parameters: HashMap<String, String>,
-        actionResult: ActionResult,
-        imageComparisonData: ImageComparisonData?,
-        startTime: Long,
-        stopTime: Long
-    )
-
-    fun quit()
-}
+/**
+ * The scope of a block of steps: the receiver of the lambda of `steps { }`.
+ *
+ * The scope is the same as [StepScope] and names the receiver of the block of the deprecated
+ * syntax: the steps of a composite step are called in its body, so a new test does not use the
+ * block.
+ */
+interface StepsScope : StepScope

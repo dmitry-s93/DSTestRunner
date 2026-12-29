@@ -44,8 +44,17 @@ single name or a list of names:
   read only when the class of the reporter is listed in `Main.reporterImpl`;
 - a reporter receives the identifier and the name of the test (`TestBuilder("<id>", "<name>")`), then every
   step with its parameters, result, comparison images and times, and is finished when the test ends;
+- a reporter receives the events of the start and of the finish of a step. The start event carries the
+  identifier of the step, the path of its container, the name of the step, the time it started and whether
+  the step is a container; the parameters of a step are not a part of the start event, because the parameters
+  of an action are known only after the action has run. A reporter is not obliged to react to the start
+  event: the default implementation does nothing;
 - the step is written to the reporters when it is finished: the steps of `before` and `after` are written
-  only when they failed, the steps of the test itself are always written;
+  only when they failed, the steps of the test itself are always written. The start event follows the same
+  rule as the finish event, so a passing step of `before` or `after` has neither of them;
+- the error screenshot of a step is encoded once for all the reporters, before the event of the finish is
+  handed to them, and a reporter gets the encoded image together with the images of the comparison of the
+  screenshots as the artifacts of the step;
 - a reporter that cannot be created is skipped with the message `Failed to create reporter session` in the
   log, the test runs without it; when no reporter is created the log has the message
   `Test results will not be saved`;
@@ -84,9 +93,8 @@ Notes:
   other labels and links are set by the test itself, see [Allure DSL](#allure-dsl);
 - the status of the test is the worst status of its steps: `failed` is worse than `broken`, `broken` is
   worse than `passed`;
-- a step with a screenshot comparison has the parameters `actualImagePath`, `baselineImagePath` and
-  `diffImagePath` and the attachments `Actual screenshot`, `Baseline screenshot` and `Screenshot with
-  differences`; a failed step has the attachment `Screenshot of the error`;
+- a step with a screenshot comparison has the attachments `Actual screenshot`, `Baseline screenshot` and
+  `Screenshot with differences`; a failed step has the attachment `Screenshot of the error`;
 - a duplicate step identifier in one test is written with the warning `Duplicate step ID` in the log, the
   last step with the identifier wins.
 
@@ -269,13 +277,16 @@ Reporters can be combined, the results of a run are written to all of them:
 }
 ```
 
-- the order of the names in the list is the order in which the reporters are created, the results do not
-  depend on it;
+- the order of the names in the list is the order in which the reporters are created; every reporter gets
+  the same events and the same data, so the results do not depend on the order;
 - every reporter gets the same steps and the same error screenshots, the format of the error screenshots is
   set once for all of them, see [Error screenshot format and quality](#error-screenshot-format-and-quality);
-- an error of a reporter while it writes a step is not caught: the exception reaches the test and stops it,
-  the remaining reporters do not get this step and the following steps of the test; errors while the
-  reporters are created and finished are written to the log and the other reporters continue.
+- a failure of a reporter is isolated: the error is written to the log with the name of the class of the
+  reporter and the identifier of the step or of the test, the test goes on and the other reporters get the
+  same event. The isolation works the same way when the reporters are created, when a step starts and
+  finishes, when the info of the test is handed over and when the reporters are finished. The errors that
+  abort the run itself are not isolated: an error of the virtual machine, an error of the linkage of classes,
+  the death of a thread and an error of a method that is not implemented stop the run.
 
 ## Error screenshot format and quality
 

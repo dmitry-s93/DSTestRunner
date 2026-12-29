@@ -47,10 +47,8 @@ before {
     step("02_before", openBrowser(loginPage))
 }
 
-steps {
-    step("01", setFieldValue(loginPage.usernameEdit, "{user_login}"))
-    step("02", setFieldValue(loginPage.passwordEdit, "{user_password}"))
-}
+step("01", setFieldValue(loginPage.usernameEdit, "{user_login}"))
+step("02", setFieldValue(loginPage.passwordEdit, "{user_password}"))
 ```
 
 This adds two variables to the test storage:

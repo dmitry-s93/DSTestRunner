@@ -146,12 +146,10 @@ class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
             step("01_before", openBrowser(loginPage))
             step("02_before", checkLoadPage(loginPage))
         }
-        steps {
-            step("01", setFieldValue(loginPage.usernameEdit, standardUser.login))
-            step("02", setFieldValue(loginPage.passwordEdit, standardUser.password))
-            step("03", click(loginPage.loginButton))
-            step("04", checkLoadPage(inventoryPage))
-        }
+        step("01", setFieldValue(loginPage.usernameEdit, standardUser.login))
+        step("02", setFieldValue(loginPage.passwordEdit, standardUser.password))
+        step("03", click(loginPage.loginButton))
+        step("04", checkLoadPage(inventoryPage))
         after {
             step("01_after", closeBrowser())
         }
@@ -197,15 +195,17 @@ class MyTest : TestBuilder("TEST_01", "My test")
 The `init` block of the test contains the parts of the test:
 
 - `before { }` — preparation steps, they are executed before the main steps;
-- `steps { }` — the main steps of the test;
+- the steps of the test — the main steps, they are called directly in `init`;
 - `after { }` — completion steps, they are executed after the main steps;
 - `step("<step_id>", <action>)` — a step with an action, the action is a function call such as
   `click(element)`, `setPage(page)`, `checkLoadPage(page)`;
-- `step("<step_id>", "<name>") { }` — a composite step, it may contain other steps and `steps { }` blocks;
-- `steps { }` inside a composite step, the steps of the block are not executed if a required step inside
-  it has failed;
-- `optional()` — makes the step optional, the failure of an optional step does not stop the test;
-- `name = "..."` — sets the name of the next step.
+- `step("<step_id>", <action>, name = "<name>")` — the same step with the name of the step instead of the
+  default name of the action;
+- `step("<step_id>", "<name>") { }` — a composite step, the other steps are called in its body and form the
+  nested steps of the step; the nested steps of the step are not executed if a required nested step has
+  failed;
+- `step("<step_id>", <action>, optional = true)` and `step("<step_id>", "<name>", optional = true) { }` —
+  an optional step, the failure of an optional step does not stop the test.
 
 Step identifiers form the step path in the report, for example `TEST_01.01.02`.
 

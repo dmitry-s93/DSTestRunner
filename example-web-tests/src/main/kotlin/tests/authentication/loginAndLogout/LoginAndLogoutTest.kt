@@ -24,15 +24,13 @@ class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
             step("01_before", openBrowser(loginPage))
             step("02_before", checkLoadPage(loginPage))
         }
-        steps {
-            step("01", setFieldValue(loginPage.usernameEdit, standardUser.login))
-            step("02", setFieldValue(loginPage.passwordEdit, standardUser.password))
-            step("03", click(loginPage.loginButton))
-            step("04", checkLoadPage(inventoryPage))
-            step("05", click(inventoryPage.burgerMenuButton))
-            step("06", click(inventoryPage.logoutLink))
-            step("07", checkLoadPage(loginPage))
-        }
+        step("01", setFieldValue(loginPage.usernameEdit, standardUser.login))
+        step("02", setFieldValue(loginPage.passwordEdit, standardUser.password))
+        step("03", click(loginPage.loginButton))
+        step("04", checkLoadPage(inventoryPage))
+        step("05", click(inventoryPage.burgerMenuButton))
+        step("06", click(inventoryPage.logoutLink))
+        step("07", checkLoadPage(loginPage))
         after {
             step("01_after", closeBrowser())
         }

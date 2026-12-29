@@ -95,7 +95,7 @@ fun setValueToStorage(name: String, value: String? = null, elementName: String? 
     function?.invoke(action)
     val result = action.execute()
     val parameters = action.getParameters()
-    val actionName = action.getName()
+    val actionName = action.run { customName.ifEmpty { getName() } }
     val stopTime = System.currentTimeMillis()
     return ActionData(result, parameters, actionName, startTime, stopTime)
 }
@@ -111,7 +111,7 @@ fun setValueToStorage(name: String, element: Element, attributeName: String? = n
     function?.invoke(action)
     val result = action.execute()
     val parameters = action.getParameters()
-    val actionName = action.getName()
+    val actionName = action.run { customName.ifEmpty { getName() } }
     val stopTime = System.currentTimeMillis()
     return ActionData(result, parameters, actionName, startTime, stopTime)
 }

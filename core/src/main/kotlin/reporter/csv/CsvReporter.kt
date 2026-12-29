@@ -15,19 +15,18 @@
 
 package reporter.csv
 
-import action.ActionResult
-import action.ImageComparisonData
 import com.opencsv.CSVWriterBuilder
-import config.ScreenshotConfig
 import config.reporter.CsvReporterConfig
-import reporter.Reporter
+import reporter.ErrorScreenshotArtifact
+import reporter.ReportReceiver
+import reporter.StepFinishedEvent
 import utils.ImageUtils
 import java.io.FileWriter
 import java.nio.file.Paths
 
 
 @Suppress("unused")
-class CsvReporter : Reporter {
+class CsvReporter : ReportReceiver {
     private var testId: String? = null
     private var testName: String? = null
 
@@ -39,31 +38,15 @@ class CsvReporter : Reporter {
         reportData.add(arrayOf("ID", "Name", "Status", "Error"))
     }
 
-    override fun addStep(
-        id: String,
-        parentId: String,
-        name: String,
-        parameters: HashMap<String, String>,
-        actionResult: ActionResult,
-        imageComparisonData: ImageComparisonData?,
-        startTime: Long,
-        stopTime: Long
-    ) {
-        val message = if (actionResult.getMessage() == null) "" else actionResult.getMessage().toString()
-        val screenshot = actionResult.getErrorImage()
-        if (screenshot != null) {
-            val encodedImage = ImageUtils().encodeErrorScreenshot(
-                screenshot,
-                ScreenshotConfig.errorScreenshotFormat,
-                ScreenshotConfig.errorScreenshotQuality,
-                "$parentId.$id"
-            )
-            if (encodedImage != null) {
-                val fileName = "$parentId.$id $name.${encodedImage.format.fileExtension}".replace(" ", "_")
-                ImageUtils().saveEncodedImage(encodedImage, Paths.get(CsvReporterConfig.reportDir, fileName).toFile())
-            }
+    override fun stepFinished(event: StepFinishedEvent) {
+        val message = event.message ?: ""
+        val errorScreenshot = event.artifacts.filterIsInstance<ErrorScreenshotArtifact>().firstOrNull()
+        if (errorScreenshot != null) {
+            val encodedImage = errorScreenshot.image
+            val fileName = "${event.path} ${event.name}.${encodedImage.format.fileExtension}".replace(" ", "_")
+            ImageUtils().saveEncodedImage(encodedImage, Paths.get(CsvReporterConfig.reportDir, fileName).toFile())
         }
-        reportData.add(arrayOf("$parentId.$id", name, actionResult.getStatus().toString(), message))
+        reportData.add(arrayOf(event.path, event.name, event.status.toString(), message))
     }
 
     override fun quit() {

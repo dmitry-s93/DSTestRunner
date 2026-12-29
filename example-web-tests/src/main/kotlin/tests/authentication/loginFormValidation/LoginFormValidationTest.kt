@@ -20,10 +20,8 @@ class LoginFormValidationTest : TestBuilder("TEST_02", "Login Form Validation") 
         before {
             step("01_before", openBrowser(loginPage))
         }
-        steps {
-            inputFieldValidation("01", "Input field validation", this)
-            unsuccessfulLoginAttempts("02", "Unsuccessful login attempts", this)
-        }
+        inputFieldValidation("01", "Input field validation")
+        unsuccessfulLoginAttempts("02", "Unsuccessful login attempts")
         after {
             step("01_after", closeBrowser())
         }
