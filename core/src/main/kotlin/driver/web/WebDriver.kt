@@ -169,7 +169,7 @@ class WebDriver : Driver {
     }
 
     override fun getCurrentUrl(): String {
-        return driver.currentUrl
+        return driver.currentUrl ?: ""
     }
 
     override fun getElementValue(locator: Locator, scrollToFindElement: Boolean?, attributeName: String?): String {
@@ -184,9 +184,9 @@ class WebDriver : Driver {
             if (attributeName.isNullOrEmpty()) {
                 value = element.text
                 if (value.isEmpty())
-                    value = element.getAttribute("value")
+                    value = element.getAttribute("value") ?: ""
             } else {
-                value = element.getAttribute(attributeName)
+                value = element.getAttribute(attributeName) ?: ""
             }
         }
         return value

@@ -417,13 +417,15 @@ the action, so the step becomes `BROKEN`.
 | `ID` | web, Android, iOS | The `id` attribute on web, the `resource-id` on Android, the `name` of an element on iOS | `login-button` |
 | `ACCESSIBILITY_ID` | Android, iOS | The accessibility identifier of the element | `loginButton` |
 | `ANDROID_UI_AUTOMATOR` | Android | An expression of Android UI Automator | `new UiSelector().text("Login")` |
+| `ANDROID_CLASS_CHAIN` | Android | An expression of Android class chain | ``**/android.widget.TextView[`text == "Login"`]`` |
+| `ANDROID_PREDICATE_STRING` | Android | A predicate string of Android | `text == "Login"` |
 | `IOS_CLASS_CHAIN` | iOS | An expression of iOS class chain | ``**/XCUIElementTypeButton[`label == "Login"`]`` |
 | `IOS_PREDICATE_STRING` | iOS | A predicate string of iOS | `type == 'XCUIElementTypeButton' AND label == 'Login'` |
 
 `XPATH` is the default type: `Locator(value)` and `Locator(value, LocatorType.XPATH)` are the same. The
 values of the enum are also used in the reports and in the messages of the errors: `XPath`,
-`CSS Selector`, `Class Name`, `ID`, `Accessibility ID`, `Android UI Automator`, `iOS Class Chain`,
-`iOS Predicate String`.
+`CSS Selector`, `Class Name`, `ID`, `Accessibility ID`, `Android UI Automator`, `Android Class Chain`,
+`Android Predicate String`, `iOS Class Chain`, `iOS Predicate String`.
 
 Examples for web:
 

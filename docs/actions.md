@@ -111,6 +111,8 @@ by `test.element.LocatorType`; when the type is not specified, XPath is used.
 | `LocatorType.ID` | ✅ | ✅ | ✅ |
 | `LocatorType.ACCESSIBILITY_ID` | ❌ | ✅ | ✅ |
 | `LocatorType.ANDROID_UI_AUTOMATOR` | ❌ | ✅ | ❌ |
+| `LocatorType.ANDROID_CLASS_CHAIN` | ❌ | ✅ | ❌ |
+| `LocatorType.ANDROID_PREDICATE_STRING` | ❌ | ✅ | ❌ |
 | `LocatorType.IOS_CLASS_CHAIN` | ❌ | ❌ | ✅ |
 | `LocatorType.IOS_PREDICATE_STRING` | ❌ | ❌ | ✅ |
 
@@ -127,6 +129,8 @@ What the value of a locator is, by type:
 | `ID` | The `id` attribute on web, the `resource-id` on Android, the `name` of an element on iOS, for example `com.example.app:id/login` |
 | `ACCESSIBILITY_ID` | The accessibility identifier of the element |
 | `ANDROID_UI_AUTOMATOR` | An Android UI Automator expression, for example `new UiSelector().text("Login")` |
+| `ANDROID_CLASS_CHAIN` | An Android class chain expression, for example ``**/android.widget.TextView[`text == "Login"`]`` |
+| `ANDROID_PREDICATE_STRING` | An Android predicate string, for example `text == "Login"` |
 | `IOS_CLASS_CHAIN` | An iOS class chain expression, for example ``**/XCUIElementTypeButton[`label == "Login"`]`` |
 | `IOS_PREDICATE_STRING` | An iOS predicate string, for example `type == 'XCUIElementTypeButton' AND label == 'Login'` |
 

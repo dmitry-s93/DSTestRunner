@@ -179,7 +179,7 @@ class IOSAppiumDriver : Driver {
             if (attributeName.isNullOrEmpty()) {
                 value = element.text
             } else {
-                value = element.getAttribute(attributeName)
+                value = element.getAttribute(attributeName) ?: ""
             }
         }
         return value
