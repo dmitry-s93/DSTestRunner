@@ -27,6 +27,7 @@ import driver.DriverHelper
 import driver.mobile.device.Device
 import driver.mobile.device.DeviceFactory
 import driver.mobile.device.NoDeviceException
+import io.appium.java_client.AppiumBy
 import io.appium.java_client.AppiumBy.ByAccessibilityId
 import io.appium.java_client.AppiumBy.ByAndroidUIAutomator
 import io.appium.java_client.AppiumDriver
@@ -174,7 +175,7 @@ class AndroidAppiumDriver : Driver {
             if (attributeName.isNullOrEmpty()) {
                 value = element.text
             } else {
-                value = element.getAttribute(attributeName)
+                value = element.getAttribute(attributeName) ?: ""
             }
         }
         return value
@@ -404,7 +405,7 @@ class AndroidAppiumDriver : Driver {
     }
 
     private fun getElementPositions(): Map<String, Coords> {
-        val nodes = DriverHelper().getNodesByXpath(driver.pageSource, "//*[string-length(@text) > 0]")
+        val nodes = DriverHelper().getNodesByXpath(driver.pageSource ?: "", "//*[string-length(@text) > 0]")
         val result: MutableMap<String, Coords> = HashMap()
         val duplicateKeys: MutableSet<String> = HashSet()
 
@@ -442,13 +443,17 @@ class AndroidAppiumDriver : Driver {
         return Coords(x1, y1, x2 - x1, y2 - y1)
     }
 
+    @Suppress("DEPRECATION")
     private fun byDetect(locator: Locator): By {
         return when(locator.type) {
             LocatorType.XPATH -> By.xpath(locator.value)
             LocatorType.CLASS_NAME -> By.ByClassName(locator.value)
             LocatorType.ID -> By.id(locator.value)
             LocatorType.ACCESSIBILITY_ID -> ByAccessibilityId(locator.value)
+            // Deprecated in Appium, kept for existing tests
             LocatorType.ANDROID_UI_AUTOMATOR -> ByAndroidUIAutomator(locator.value)
+            LocatorType.ANDROID_CLASS_CHAIN -> AppiumBy.androidClassChain(locator.value)
+            LocatorType.ANDROID_PREDICATE_STRING -> AppiumBy.androidPredicateString(locator.value)
             null -> By.xpath(locator.value)
             else -> throw UnsupportedOperationException("Locator type not supported: ${locator.type.value}")
         }
@@ -559,7 +564,7 @@ class AndroidAppiumDriver : Driver {
             if (driver.isKeyboardShown)
                 driver.hideKeyboard()
         } catch (e: WebDriverException) {
-            if (e.rawMessage.contains("The software keyboard cannot be hidden")) {
+            if ((e.rawMessage ?: "").contains("The software keyboard cannot be hidden")) {
                 Logger.debug("The software keyboard cannot be hidden", "hideKeyboard")
             } else {
                 throw e

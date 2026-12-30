@@ -6,7 +6,13 @@ enum class LocatorType(val value: String) {
     CLASS_NAME("Class Name"),
     ID("ID"),
     ACCESSIBILITY_ID("Accessibility ID"),
+    @Deprecated(
+        "The Android UI Automator strategy is deprecated in Appium. " +
+            "Use ANDROID_PREDICATE_STRING or ANDROID_CLASS_CHAIN instead."
+    )
     ANDROID_UI_AUTOMATOR("Android UI Automator"),
+    ANDROID_CLASS_CHAIN("Android Class Chain"),
+    ANDROID_PREDICATE_STRING("Android Predicate String"),
     IOS_CLASS_CHAIN("iOS Class Chain"),
     IOS_PREDICATE_STRING("iOS Predicate String")
 }
