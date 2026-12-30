@@ -297,6 +297,7 @@ Notes:
 | [checkLocation](actions/check_location.md) | Checks the current location of the device | ❌ | ✅ | ✅ |
 | [disableDataConnection](actions/disable_data_connection.md) | Disables the mobile data connection | ❌ | ✅ | ❌ |
 | [enableDataConnection](actions/enable_data_connection.md) | Enables the mobile data connection | ❌ | ✅ | ❌ |
+| [setNetworkSpeed](actions/set_network_speed.md) | Sets the network throughput mode of the device | ❌ | ✅ | ❌ |
 
 Notes:
 
@@ -304,7 +305,8 @@ Notes:
 - `checkLocation` waits up to 10 seconds until the distance between the current and the expected location is
   not greater than `maxDistanceInMeters` (10 meters by default), the distance is calculated by the
   haversine formula;
-- `disableDataConnection` and `enableDataConnection` are implemented only by the Android driver.
+- `disableDataConnection`, `enableDataConnection` and `setNetworkSpeed` are implemented only by the Android
+  driver.
 
 ## Alerts
 
@@ -378,7 +380,8 @@ change the behaviour of an action. A parameter that is not set keeps its default
   `executeJavaScript`, `hoverOverElement`, `uploadFile`, `switchToWindow`, `closeWindow`, `setPage` and
   `getUrlValue` on mobile drivers, the mobile actions `swipeElement`, `setLocation`, `checkLocation`,
   `checkAlertText`, `acceptAlert`, `dismissAlert`, `installApp`, `activateApp`, `terminateApp`, `removeApp`
-  and `isAppInstalled` on the web driver, and `disableDataConnection` and `enableDataConnection` on iOS;
+  and `isAppInstalled` on the web driver, and `disableDataConnection`, `enableDataConnection` and
+  `setNetworkSpeed` on iOS;
 - a locator type that the active driver does not support, for example `CSS_SELECTOR` on Android, raises
   `UnsupportedOperationException` inside the action, so such a step becomes `BROKEN`;
 - the element search on Android and iOS scrolls the screen to the element when the scroll search is
@@ -448,6 +451,7 @@ Every action has a page with the description of the parameters and usage example
 | checkLocation | [actions/check_location.md](actions/check_location.md) |
 | disableDataConnection | [actions/disable_data_connection.md](actions/disable_data_connection.md) |
 | enableDataConnection | [actions/enable_data_connection.md](actions/enable_data_connection.md) |
+| setNetworkSpeed | [actions/set_network_speed.md](actions/set_network_speed.md) |
 | checkAlertText | [actions/check_alert_text.md](actions/check_alert_text.md) |
 | acceptAlert | [actions/accept_alert.md](actions/accept_alert.md) |
 | dismissAlert | [actions/dismiss_alert.md](actions/dismiss_alert.md) |

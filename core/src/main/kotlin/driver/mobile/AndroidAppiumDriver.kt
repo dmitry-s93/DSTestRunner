@@ -19,6 +19,7 @@ package driver.mobile
 import action.actions.ActionType
 import action.actions.TouchAction
 import action.helper.Direction
+import action.helper.NetworkSpeed
 import config.AppiumDriverConfig
 import config.PreloaderConfig
 import config.ScreenshotConfig
@@ -33,6 +34,7 @@ import io.appium.java_client.AppiumBy.ByAndroidUIAutomator
 import io.appium.java_client.AppiumDriver
 import io.appium.java_client.Location
 import io.appium.java_client.android.AndroidDriver
+import io.appium.java_client.android.NetworkSpeed as AppiumNetworkSpeed
 import logger.Logger
 import org.awaitility.Awaitility
 import org.awaitility.core.ConditionTimeoutException
@@ -803,5 +805,21 @@ class AndroidAppiumDriver : Driver {
         if (!driver.getConnection().isDataEnabled) {
             driver.toggleData()
         }
+    }
+
+    override fun setNetworkSpeed(networkSpeed: NetworkSpeed) {
+        driver.setNetworkSpeed(
+            when (networkSpeed) {
+                NetworkSpeed.GSM -> AppiumNetworkSpeed.GSM
+                NetworkSpeed.SCSD -> AppiumNetworkSpeed.SCSD
+                NetworkSpeed.GPRS -> AppiumNetworkSpeed.GPRS
+                NetworkSpeed.EDGE -> AppiumNetworkSpeed.EDGE
+                NetworkSpeed.UMTS -> AppiumNetworkSpeed.UMTS
+                NetworkSpeed.HSDPA -> AppiumNetworkSpeed.HSDPA
+                NetworkSpeed.LTE -> AppiumNetworkSpeed.LTE
+                NetworkSpeed.EVDO -> AppiumNetworkSpeed.EVDO
+                NetworkSpeed.FULL -> AppiumNetworkSpeed.FULL
+            }
+        )
     }
 }
