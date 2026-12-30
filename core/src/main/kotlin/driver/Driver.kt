@@ -17,6 +17,7 @@ package driver
 
 import action.actions.TouchAction
 import action.helper.Direction
+import action.helper.NetworkSpeed
 import io.appium.java_client.AppiumDriver
 import io.appium.java_client.Location
 import org.openqa.selenium.WebDriver
@@ -138,6 +139,10 @@ interface Driver {
     }
 
     fun enableDataConnection() {
+        throw NotImplementedError(notImplementedMessage)
+    }
+
+    fun setNetworkSpeed(networkSpeed: NetworkSpeed) {
         throw NotImplementedError(notImplementedMessage)
     }
 }
