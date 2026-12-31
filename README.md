@@ -1,3 +1,5 @@
+**English** | [Русский](README.ru.md)
+
 # DSTestRunner
 
 Framework for writing and running autotests: UI tests for web applications and mobile applications,
@@ -64,7 +66,10 @@ DSTestRunner/
 │   └── src/main/kotlin/   # action/, config/, driver/, logger/, reporter/, storage/, test/, utils/
 ├── example-web-tests/     # sample web tests (page objects, test list, configuration.json)
 ├── docs/                  # documentation
-│   └── actions/           # detailed description of individual actions
+│   ├── en/                # English documentation
+│   │   └── actions/       # detailed description of individual actions
+│   └── ru/                # Russian documentation
+│       └── actions/       # detailed description of individual actions
 ├── build.gradle.kts
 ├── settings.gradle.kts
 └── gradlew
@@ -111,7 +116,7 @@ A minimal configuration for web tests:
 The `WebDriver` block is required for `driver.web.WebDriver`; for mobile tests the `driver.mobile.*`
 drivers use the `AppiumDriver` block instead. The `Screenshot`, `ChromeOptions`, `FirefoxOptions`,
 `EdgeOptions`, `SafariOptions`, `PreloaderElements`, `DatabaseList`, `UserList` blocks and the reporter
-blocks are optional and described in [docs/config_example.md](docs/config_example.md).
+blocks are optional and described in [docs/en/config_example.md](docs/en/config_example.md).
 
 ### 2. Test list
 
@@ -180,9 +185,9 @@ The configuration file has the following top level blocks:
 | `AllureReporter`, `CsvReporter`, `DatabaseReporter` | Settings of the enabled reporters |
 
 Full examples for web, Android and iOS tests, the description of the screenshot parameters and the list of
-deprecated `Screenshot` parameters: [docs/config_example.md](docs/config_example.md).
+deprecated `Screenshot` parameters: [docs/en/config_example.md](docs/en/config_example.md).
 
-Reporters and their settings: [docs/reporter_usage.md](docs/reporter_usage.md).
+Reporters and their settings: [docs/en/reporter_usage.md](docs/en/reporter_usage.md).
 
 ## Writing tests
 
@@ -217,8 +222,8 @@ parameters of `setPage` and in the locator arguments passed through `locatorArgu
 in the locator string itself is not replaced.
 
 The list of all available actions with the supported platforms:
-[docs/actions.md](docs/actions.md). Detailed description of individual actions with usage examples:
-[docs/actions/](docs/actions/).
+[docs/en/actions.md](docs/en/actions.md). Detailed description of individual actions with usage examples:
+[docs/en/actions/](docs/en/actions/).
 
 Page objects are classes that extend `test.page.Page`; elements are created with `test.page.Element` and
 `test.element.Locator`:
@@ -288,7 +293,7 @@ Available reporters:
   application. The project must already exist there, `projectId` (a UUID) is a mandatory parameter.
 
 Settings, defaults and the description of the error screenshot parameters:
-[docs/reporter_usage.md](docs/reporter_usage.md).
+[docs/en/reporter_usage.md](docs/en/reporter_usage.md).
 
 ## Screenshots
 
@@ -308,20 +313,19 @@ The image is compared with the baseline image of the same test and step:
   `Screenshot.errorScreenshotFormat` (`JPEG`, `PNG` or `WebP`) and `Screenshot.errorScreenshotQuality`.
 
 Comparison screenshots are always saved as PNG files. The `Screenshot` parameters are described in
-[docs/config_example.md](docs/config_example.md).
+[docs/en/config_example.md](docs/en/config_example.md).
 
 ## Documentation
 
 | Document | Contents |
 |----------|----------|
-| [docs/writing_tests.md](docs/writing_tests.md) | How a test is written: steps, page objects, elements, the test storage, statuses, logging |
-| [docs/config_example.md](docs/config_example.md) | Every block and every parameter of the configuration with the default values |
-| [docs/actions.md](docs/actions.md) | List of all available actions and the supported platforms |
-| [docs/actions/](docs/actions/) | A page for every action: signature, parameters and usage examples |
-| [docs/screenshots.md](docs/screenshots.md) | Screenshots and the comparison: baseline, actual and diff images, ignored areas, long screenshots |
-| [docs/reporter_usage.md](docs/reporter_usage.md) | Allure, CSV and Database reporters, Allure DSL, error screenshot format, comparison of the reporters |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | The messages of the runner and what to do about them |
-| [CHANGELOG.md](CHANGELOG.md) | The changes of the framework by date |
+| [docs/en/writing_tests.md](docs/en/writing_tests.md) | How a test is written: steps, page objects, elements, the test storage, statuses, logging |
+| [docs/en/config_example.md](docs/en/config_example.md) | Every block and every parameter of the configuration with the default values |
+| [docs/en/actions.md](docs/en/actions.md) | List of all available actions and the supported platforms |
+| [docs/en/actions/](docs/en/actions/) | A page for every action: signature, parameters and usage examples |
+| [docs/en/screenshots.md](docs/en/screenshots.md) | Screenshots and the comparison: baseline, actual and diff images, ignored areas, long screenshots |
+| [docs/en/reporter_usage.md](docs/en/reporter_usage.md) | Allure, CSV and Database reporters, Allure DSL, error screenshot format, comparison of the reporters |
+| [docs/en/troubleshooting.md](docs/en/troubleshooting.md) | The messages of the runner and what to do about them |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build the project, the structure of the code, how to add an action or a parameter |
 
 ## Examples
