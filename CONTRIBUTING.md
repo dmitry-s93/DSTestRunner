@@ -23,7 +23,7 @@ is organised and what a change should look like.
   `./gradlew :core:test`;
 - the example tests of `example-web-tests` are the place for the checks of the web driver, a module with
   the tests of a mobile application can be added to the workspace for the checks of a mobile driver;
-- a change of the behaviour of the runner is written to the documentation and to the changelog.
+- a change of the behaviour of the runner is written to the documentation.
 
 ## Build and run
 
@@ -160,7 +160,7 @@ The rules of the layers:
    `NotImplementedError`, the message is `Method not implemented for this driver instance`; implement the
    method in the drivers that support the action.
 4. Add the messages: `MyAction.DefaultName` and `MyAction.GeneralError` to all files of the `l18n` resources.
-5. Write the page of the action to `docs/actions/<name>.md` and add it to `docs/actions.md`: the tables of the
+5. Write the page of the action to `docs/en/actions/<name>.md` and add it to `docs/en/actions.md`: the tables of the
    groups, the table of the parameters and the list of the pages.
 6. Add a step to an example test of the platform, when the action can be checked by an example.
 
@@ -176,10 +176,10 @@ The rules of the layers:
 
 2. When the parameter has a non-trivial rule (a range, a set of values, a deprecated name), log a warning and
    keep the run going, as the `errorScreenshotFormat` and `errorScreenshotQuality` do.
-3. Describe the parameter in `docs/config_example.md` in the table of its block, the example in the block
+3. Describe the parameter in `docs/en/config_example.md` in the table of its block, the example in the block
    when the block is small.
 4. Describe the effect of the parameter in the document that owns the behaviour: the comparison in
-   `docs/screenshots.md`, the reporters in `docs/reporter_usage.md`.
+   `docs/en/screenshots.md`, the reporters in `docs/en/reporter_usage.md`.
 
 ## Messages and localization
 
@@ -205,21 +205,25 @@ The documentation is a part of the change:
 | Document | What it describes |
 |----------|-------------------|
 | [README.md](README.md) | The project, the requirements, the first run |
-| [docs/config_example.md](docs/config_example.md) | Every block and every parameter of the configuration |
-| [docs/actions.md](docs/actions.md) | The actions with their platforms and their parameters |
-| `docs/actions/` | One page for every action |
-| [docs/reporter_usage.md](docs/reporter_usage.md) | The reporters and their settings |
-| [docs/writing_tests.md](docs/writing_tests.md) | How a test is written |
-| [docs/screenshots.md](docs/screenshots.md) | The screenshots and the comparison of the images |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | The messages of the runner and what to do about them |
+| [docs/en/config_example.md](docs/en/config_example.md) | Every block and every parameter of the configuration |
+| [docs/en/actions.md](docs/en/actions.md) | The actions with their platforms and their parameters |
+| `docs/en/actions/` | One page for every action |
+| [docs/en/reporter_usage.md](docs/en/reporter_usage.md) | The reporters and their settings |
+| [docs/en/writing_tests.md](docs/en/writing_tests.md) | How a test is written |
+| [docs/en/screenshots.md](docs/en/screenshots.md) | The screenshots and the comparison of the images |
+| [docs/en/troubleshooting.md](docs/en/troubleshooting.md) | The messages of the runner and what to do about them |
 
 The rules of the documentation:
 
-- the documentation is written in English, the examples are compiled code or the real configuration of
-  `example-web-tests`;
+- the documentation is kept in two languages: English is the main language, the English files are
+  `README.md` and `docs/en/**`, the Russian translation is `README.ru.md` and `docs/ru/**`; the examples
+  are compiled code or the real configuration of `example-web-tests`;
+- the translation is a mirror of the English files: a change of a file of `docs/en/**` or of `README.md`
+  updates the corresponding file of `docs/ru/**` or `README.ru.md` in the same change, the switch of the
+  languages in the first line and the relative links of the translated file are kept up to date;
 - a name of a class, a package or a parameter in the text is in backticks: `Main.testSource`;
 - the examples do not name the real projects of the customers, use `example.com` and `com.example.app`;
-- a change of the behaviour updates the document that describes it and the `CHANGELOG.md`.
+- a change of the behaviour updates the document that describes it.
 
 ## Commit and pull request
 
