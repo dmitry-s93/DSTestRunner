@@ -15,47 +15,37 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class AcceptAlertAction(private val buttonLabel: String?) : ActionReturn(), Action {
+class AcceptAlertAction(private val buttonLabel: String?) : BaseAction() {
     override fun getName(): String {
         return Localization.get("AcceptAlertAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.getSession().acceptAlert(buttonLabel)
-        } catch (e: Exception) {
-            return broke(Localization.get("AcceptAlertAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.getSession().acceptAlert(buttonLabel)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        if (buttonLabel != null)
-            parameters["buttonLabel"] = buttonLabel
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "buttonLabel" to buttonLabel
+        }
     }
 }
 
 /**
  * Accepts an alert
  *
- * [buttonLabel] - button to press (for iOS only)
+ * @param buttonLabel the label of the button to press, iOS only; the first button of the alert is pressed when it is not set
+ * @param function the block that configures the action before it runs
  */
 fun acceptAlert(buttonLabel: String? = null, function: (AcceptAlertAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = AcceptAlertAction(buttonLabel)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(AcceptAlertAction(buttonLabel), function)
 }

@@ -15,45 +15,37 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class InstallAppAction(private var appPath: String?) : ActionReturn(), Action {
+class InstallAppAction(private var appPath: String?) : BaseAction() {
     override fun getName(): String {
         return Localization.get("InstallAppAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.getSession().installApp(appPath)
-        } catch (e: Exception) {
-            return broke(Localization.get("InstallAppAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.getSession().installApp(appPath)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        if (appPath != null)
-            parameters["appPath"] = appPath.toString()
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "appPath" to appPath
+        }
     }
 }
 
 /**
  * Installs the application
+ *
+ * @param appPath the path to the application to install; the application of the driver session is installed when it is not set
+ * @param function the block that configures the action before it runs
  */
 fun installApp(appPath: String? = null, function: (InstallAppAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = InstallAppAction(appPath)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(InstallAppAction(appPath), function)
 }

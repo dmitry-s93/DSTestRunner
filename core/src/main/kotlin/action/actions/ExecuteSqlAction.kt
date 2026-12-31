@@ -15,10 +15,11 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.DatabaseListConfig
 import config.Localization
 import storage.ValueStorage
@@ -26,7 +27,7 @@ import utils.ResourceUtils
 import java.sql.DriverManager
 
 
-class ExecuteSqlAction(private val databaseName: String) : ActionReturn(), Action {
+class ExecuteSqlAction(private val databaseName: String) : BaseAction() {
     var sql: String? = null
     var sqlFile: String? = null
     var resultAlias: String? = null
@@ -38,61 +39,53 @@ class ExecuteSqlAction(private val databaseName: String) : ActionReturn(), Actio
         return Localization.get("ExecuteSqlAction.DefaultName", databaseName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            if (sql == null && sqlFile != null)
-                sql = ResourceUtils().getResourceByName("sql/$sqlFile")
-            if (sql.isNullOrEmpty())
-                return broke(Localization.get("ExecuteSqlAction.SqlQueryIsEmpty"))
+    override fun perform(): ActionResult {
+        if (sql == null && sqlFile != null)
+            sql = ResourceUtils().getResourceByName("sql/$sqlFile")
+        if (sql.isNullOrEmpty())
+            return broke(Localization.get("ExecuteSqlAction.SqlQueryIsEmpty"))
 
-            if (!sqlFile.isNullOrEmpty()) {
-                sqlFileParameters.forEach {
-                    sql = sql!!.replace("{${it.key}}", it.value)
-                }
+        if (!sqlFile.isNullOrEmpty()) {
+            sqlFileParameters.forEach {
+                sql = sql!!.replace("{${it.key}}", it.value)
+            }
+        } else {
+            sql = ValueStorage.replace(sql!!)
+        }
+
+        val database = DatabaseListConfig.getDatabase(databaseName)
+            ?: return broke(Localization.get("ExecuteSqlAction.DatabaseNotFoundInConfig", databaseName))
+
+        val connection = DriverManager.getConnection(
+            database.getUrl(),
+            database.getUsername(),
+            database.getPassword()
+        )
+        val statement = connection.createStatement()
+        statement.execute(sql)
+
+        updateCount = statement.updateCount
+
+        if (resultAlias != null) {
+            val resultSet = statement.resultSet
+            if (resultSet != null && resultSet.next()) {
+                result = resultSet.getString(1)
+                ValueStorage.setValue(resultAlias!!, result.toString())
             } else {
-                sql = ValueStorage.replace(sql!!)
+                return broke(Localization.get("ExecuteSqlAction.SqlQueryReturnedNoResults"))
             }
-
-            val database = DatabaseListConfig.getDatabase(databaseName)
-                ?: return broke(Localization.get("ExecuteSqlAction.DatabaseNotFoundInConfig", databaseName))
-
-            val connection = DriverManager.getConnection(
-                database.getUrl(),
-                database.getUsername(),
-                database.getPassword()
-            )
-            val statement = connection.createStatement()
-            statement.execute(sql)
-
-            updateCount = statement.updateCount
-
-            if (resultAlias != null) {
-                val resultSet = statement.resultSet
-                if (resultSet != null && resultSet.next()) {
-                    result = resultSet.getString(1)
-                    ValueStorage.setValue(resultAlias!!, result.toString())
-                } else {
-                    return broke(Localization.get("ExecuteSqlAction.SqlQueryReturnedNoResults"))
-                }
-            }
-        } catch (e: Exception) {
-            return broke(Localization.get("ExecuteSqlAction.GeneralError", e.message), e.stackTraceToString())
         }
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["database"] = databaseName
-        parameters["sql"] = sql.toString()
-        if (result != null)
-            parameters["result"] = result.toString()
-        if (updateCount != null && updateCount != -1)
-            parameters["updateCount"] = updateCount.toString()
-        sqlFileParameters.forEach {
-            parameters[it.key] = it.value
-        }
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        val fileParameters = sqlFileParameters.entries.associate { it.key to it.value }
+        return parameters {
+            "database" to databaseName
+            "sql" to sql
+            "result" to result
+            "updateCount" to updateCount?.takeIf { it != -1 }
+        } + fileParameters
     }
 
     /**
@@ -105,14 +98,10 @@ class ExecuteSqlAction(private val databaseName: String) : ActionReturn(), Actio
 
 /**
  * Executes an SQL query on the database [databaseName]
+ *
+ * @param databaseName the name of the database from the configuration
+ * @param function the block that configures the action before it runs
  */
 fun executeSql(databaseName: String, function: (ExecuteSqlAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = ExecuteSqlAction(databaseName)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(ExecuteSqlAction(databaseName), function)
 }

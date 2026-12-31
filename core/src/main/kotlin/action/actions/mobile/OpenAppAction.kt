@@ -15,42 +15,29 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class OpenAppAction : ActionReturn(), Action {
+class OpenAppAction : BaseAction() {
     override fun getName(): String {
         return Localization.get("OpenAppAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.createSession()
-        } catch (e: Exception) {
-            return broke(Localization.get("OpenAppAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.createSession()
         return pass()
-    }
-
-    override fun getParameters(): HashMap<String, String> {
-        return HashMap()
     }
 }
 
 /**
  * Starts the driver session and opens the mobile application
+ *
+ * @param function the block that configures the action before it runs
  */
 fun openApp(function: (OpenAppAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = OpenAppAction()
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(OpenAppAction(), function)
 }

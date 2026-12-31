@@ -15,7 +15,13 @@
 
 package action.actions
 
-import action.*
+import action.ActionData
+import action.ActionResult
+import action.BaseAction
+import action.HasScreenshot
+import action.ScreenshotData
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import logger.Logger
@@ -27,7 +33,7 @@ import test.page.Page
 import test.page.PageData
 import java.awt.Rectangle
 
-class CheckLoadPageAction(private val page: Page) : ActionReturn(), Action {
+class CheckLoadPageAction(private val page: Page) : BaseAction(), HasScreenshot {
     private var pageUrl: String? = null
     private val pageName: String = page.pageData.pageName
     private var screenshot: ScreenshotData? = null
@@ -41,45 +47,41 @@ class CheckLoadPageAction(private val page: Page) : ActionReturn(), Action {
         return Localization.get("CheckLoadPageAction.DefaultName", pageName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            PageStorage.setCurrentPage(page.pageData)
-            if (page.pageData.urlPath != null) {
-                pageUrl = page.pageData.getUrl()
-                if (pageUrl.isNullOrEmpty())
-                    return broke(Localization.get("General.PageUrlNotSpecified"))
-            }
-            if (!DriverSession.getSession().checkLoadPage(pageUrl, page.pageData.identifier, skipPreloaderCheck)) {
-                if (!pageUrl.isNullOrEmpty() && !DriverSession.getSession().getCurrentUrl().startsWith(pageUrl.toString()))
-                    return fail(Localization.get("CheckLoadPageAction.UrlDoesNotMatch"))
-                return fail(Localization.get("CheckLoadPageAction.PageDidNotLoad"))
-            }
-            if (takeScreenshotClass != null) {
-                page.pageData.waitTimeBeforeScreenshot?.let { Thread.sleep(it) }
-                val longScreenshot = takeScreenshotClass!!.longScreenshot
-                ignoredElements.addAll(page.pageData.ignoredElements)
-                ignoredElements.addAll(getElements(page.pageData, takeScreenshotClass!!.getIgnoredElements()))
-                ignoredElements.addAll(takeScreenshotClass!!.getIgnoredElementLocators())
-                ignoredRectangles.addAll(page.pageData.ignoredRectangles)
-                ignoredRectangles.addAll(takeScreenshotClass!!.getIgnoredRectangles())
-                screenshotAreas.addAll(getElements(page.pageData, takeScreenshotClass!!.getElements()))
-                screenshotAreas.addAll(takeScreenshotClass!!.getElementLocators())
-                if (screenshotAreas.isEmpty())
-                    page.pageData.workArea?.let { screenshotAreas.add(it) }
-                val screenshot = DriverSession.getSession().getScreenshot(
-                    longScreenshot = longScreenshot,
-                    ignoredElements = ignoredElements,
-                    ignoredRectangles = ignoredRectangles,
-                    screenshotAreas = screenshotAreas
-                )
-                this.screenshot = ScreenshotData(
-                    image = screenshot.image,
-                    ignoredAreas = screenshot.ignoredAreas,
-                    coordsToCompare = screenshot.coordsToCompare,
-                )
-            }
-        } catch (e: Exception) {
-            return broke(Localization.get("CheckLoadPageAction.GeneralError", e.message), e.stackTraceToString())
+    override fun perform(): ActionResult {
+        PageStorage.setCurrentPage(page.pageData)
+        if (page.pageData.urlPath != null) {
+            pageUrl = page.pageData.getUrl()
+            if (pageUrl.isNullOrEmpty())
+                return broke(Localization.get("General.PageUrlNotSpecified"))
+        }
+        if (!DriverSession.getSession().checkLoadPage(pageUrl, page.pageData.identifier, skipPreloaderCheck)) {
+            if (!pageUrl.isNullOrEmpty() && !DriverSession.getSession().getCurrentUrl().startsWith(pageUrl.toString()))
+                return fail(Localization.get("CheckLoadPageAction.UrlDoesNotMatch"))
+            return fail(Localization.get("CheckLoadPageAction.PageDidNotLoad"))
+        }
+        if (takeScreenshotClass != null) {
+            page.pageData.waitTimeBeforeScreenshot?.let { Thread.sleep(it) }
+            val longScreenshot = takeScreenshotClass!!.longScreenshot
+            ignoredElements.addAll(page.pageData.ignoredElements)
+            ignoredElements.addAll(getElements(page.pageData, takeScreenshotClass!!.getIgnoredElements()))
+            ignoredElements.addAll(takeScreenshotClass!!.getIgnoredElementLocators())
+            ignoredRectangles.addAll(page.pageData.ignoredRectangles)
+            ignoredRectangles.addAll(takeScreenshotClass!!.getIgnoredRectangles())
+            screenshotAreas.addAll(getElements(page.pageData, takeScreenshotClass!!.getElements()))
+            screenshotAreas.addAll(takeScreenshotClass!!.getElementLocators())
+            if (screenshotAreas.isEmpty())
+                page.pageData.workArea?.let { screenshotAreas.add(it) }
+            val screenshot = DriverSession.getSession().getScreenshot(
+                longScreenshot = longScreenshot,
+                ignoredElements = ignoredElements,
+                ignoredRectangles = ignoredRectangles,
+                screenshotAreas = screenshotAreas
+            )
+            this.screenshot = ScreenshotData(
+                image = screenshot.image,
+                ignoredAreas = screenshot.ignoredAreas,
+                coordsToCompare = screenshot.coordsToCompare,
+            )
         }
         return pass()
     }
@@ -96,33 +98,18 @@ class CheckLoadPageAction(private val page: Page) : ActionReturn(), Action {
         return locators
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["pageName"] = pageName
-        if (pageUrl != null)
-            parameters["pageUrl"] = pageUrl.toString()
-        parameters["pageIdentifier"] = page.pageData.identifier?.value.toString()
-        if (ignoredElements.isNotEmpty()) {
-            val elements: MutableSet<String> = HashSet()
-            ignoredElements.forEach {
-                elements.add(it.value)
-            }
-            parameters["ignoredElements"] = elements.toString()
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "pageName" to pageName
+            "pageUrl" to pageUrl
+            "pageIdentifier" to page.pageData.identifier
+            "ignoredElements" to ignoredElements
+            "ignoredRectangles" to ignoredRectangles
+            "screenshotAreas" to screenshotAreas
         }
-        if (ignoredRectangles.isNotEmpty()) {
-            parameters["ignoredRectangles"] = ignoredRectangles.toString()
-        }
-        if (screenshotAreas.isNotEmpty()) {
-            val elements: MutableSet<String> = HashSet()
-            screenshotAreas.forEach {
-                elements.add(it.value)
-            }
-            parameters["screenshotAreas"] = elements.toString()
-        }
-        return parameters
     }
 
-    fun getScreenshot(): ScreenshotData? {
+    override fun getScreenshot(): ScreenshotData? {
         return screenshot
     }
 
@@ -244,19 +231,27 @@ class CheckLoadPageAction(private val page: Page) : ActionReturn(), Action {
     }
 }
 
+/**
+ * Checks that the page [page] is loaded.
+ *
+ * The action makes the page current, opens its URL when the page has one and waits for the page
+ * to load. With `takeScreenshot { }` it also takes a screenshot of the page and returns it for the
+ * comparison with the baseline image of the step.
+ *
+ * @param page the page to check
+ * @param function the block that configures the action before it runs
+ */
 fun checkLoadPage(page: Page, function: (CheckLoadPageAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = CheckLoadPageAction(page)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val screenshot = action.getScreenshot()
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime, screenshot = screenshot)
+    return runAction(CheckLoadPageAction(page), function)
 }
 
+/**
+ * Checks that the page with the data [page] is loaded.
+ *
+ * @param page the data of the page to check
+ * @param function the block that configures the action before it runs
+ */
 @Deprecated("Use Page class object instead of PageData")
 fun checkLoadPage(page: PageData, function: (CheckLoadPageAction.() -> Unit)? = null): ActionData {
-    return  checkLoadPage(Page(page), function)
+    return checkLoadPage(Page(page), function)
 }

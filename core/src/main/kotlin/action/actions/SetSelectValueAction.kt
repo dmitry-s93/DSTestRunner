@@ -15,70 +15,57 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 
-class SetSelectValueAction(private val element: Element, value: String) : ActionReturn(), Action {
+class SetSelectValueAction(element: Element, value: String) : ElementAction(element) {
     private val value: String = ValueStorage.replace(value)
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
 
     override fun getName(): String {
         return Localization.get("SetSelectValueAction.DefaultName", value, element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            DriverSession.getSession().setSelectValue(elementLocator, value)
-        } catch (e: Exception) {
-            return broke(Localization.get("SetSelectValueAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        DriverSession.getSession().setSelectValue(locator, value)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        parameters["value"] = value
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
+    override fun getParameters(): Map<String, Any> {
+        return super.getParameters() + parameters {
+            "value" to value
+        }
     }
 }
 
 /**
  * Sets the [value] in the dropdown list [element]
+ *
+ * @param element the dropdown list to select the value in
+ * @param value the value to select; the placeholders of the test storage are substituted
+ * @param function the block that configures the action before it runs
  */
 fun setSelectValue(element: Element, value: String, function: (SetSelectValueAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = SetSelectValueAction(element, value)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(SetSelectValueAction(element, value), function)
 }
 
 /**
- * Sets the [value] in the dropdown list named [elementName]
+ * Sets the [value] in the dropdown list of the current page that is named [elementName].
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the dropdown list on the current page
+ * @param value the value to select; the placeholders of the test storage are substituted
+ * @param function the block that configures the action before it runs
  */
 @Deprecated("Use an Element class object instead of a string")
 fun setSelectValue(elementName: String, value: String, function: (SetSelectValueAction.() -> Unit)? = null): ActionData {

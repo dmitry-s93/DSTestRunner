@@ -15,45 +15,37 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class RemoveAppAction(private var bundleId: String?) : ActionReturn(), Action {
+class RemoveAppAction(private var bundleId: String?) : BaseAction() {
     override fun getName(): String {
         return Localization.get("RemoveAppAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.getSession().removeApp(bundleId)
-        } catch (e: Exception) {
-            return broke(Localization.get("RemoveAppAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.getSession().removeApp(bundleId)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        if (bundleId != null)
-            parameters["bundleId"] = bundleId.toString()
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "bundleId" to bundleId
+        }
     }
 }
 
 /**
  * Removes the application
+ *
+ * @param bundleId the identifier of the application; the application of the driver session is removed when it is not set
+ * @param function the block that configures the action before it runs
  */
 fun removeApp(bundleId: String? = null, function: (RemoveAppAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = RemoveAppAction(bundleId)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(RemoveAppAction(bundleId), function)
 }

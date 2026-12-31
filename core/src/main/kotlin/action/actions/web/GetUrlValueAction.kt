@@ -15,17 +15,18 @@
 
 package action.actions.web
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import storage.ValueStorage
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 
-class GetUrlValueAction(private val alias: String) : ActionReturn(), Action {
+class GetUrlValueAction(private val alias: String) : BaseAction() {
     private var url: String? = null
     private var value: String? = null
     @SuppressWarnings("WeakerAccess")
@@ -35,53 +36,44 @@ class GetUrlValueAction(private val alias: String) : ActionReturn(), Action {
         return Localization.get("GetUrlValueAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            url = DriverSession.getSession().getCurrentUrl()
-            value =
-                if (pattern != null) {
-                    val pattern: Pattern = Pattern.compile(pattern!!)
-                    val matcher: Matcher = pattern.matcher(url!!)
-                    if (matcher.find()) {
-                        if (matcher.groupCount()>0)
-                            matcher.group(1)
-                        else
-                            url!!.substring(matcher.start(), matcher.end())
-                    } else {
-                        return broke(Localization.get("GetUrlValueAction.NoMatchFound", pattern))
-                    }
+    override fun perform(): ActionResult {
+        url = DriverSession.getSession().getCurrentUrl()
+        value =
+            if (pattern != null) {
+                val pattern: Pattern = Pattern.compile(pattern!!)
+                val matcher: Matcher = pattern.matcher(url!!)
+                if (matcher.find()) {
+                    if (matcher.groupCount()>0)
+                        matcher.group(1)
+                    else
+                        url!!.substring(matcher.start(), matcher.end())
                 } else {
-                    url
+                    return broke(Localization.get("GetUrlValueAction.NoMatchFound", pattern))
                 }
-            ValueStorage.setValue(alias, value!!)
-        } catch (e: Exception) {
-            return broke(Localization.get("GetUrlValueAction.GeneralError", e.message), e.stackTraceToString())
-        }
+            } else {
+                url
+            }
+        ValueStorage.setValue(alias, value!!)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["url"] = url.toString()
-        parameters["alias"] = alias
-        if (pattern != null)
-            parameters["pattern"] = pattern.toString()
-        if (value != url)
-            parameters["value"] = value.toString()
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "url" to url
+            "alias" to alias
+            "pattern" to pattern
+            if (value != url)
+                "value" to value
+        }
     }
 }
 
 /**
  * Gets the current URL and saves as [alias]
+ *
+ * @param alias the name of the variable of the test storage to save the URL in
+ * @param function the block that configures the action before it runs
  */
 fun getUrlValue(alias: String, function: (GetUrlValueAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = GetUrlValueAction(alias)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(GetUrlValueAction(alias), function)
 }

@@ -15,64 +15,48 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.runAction
 import config.Localization
 import driver.DriverSession
-import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 
-class ClickAction(private val element: Element) : ActionReturn(), Action {
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
+class ClickAction(element: Element) : ElementAction(element) {
     var scrollToFindElement: Boolean? = null
 
     override fun getName(): String {
         return Localization.get("ClickAction.DefaultName", element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            DriverSession.getSession().click(elementLocator, scrollToFindElement)
-        } catch (e: Exception) {
-            return broke(Localization.get("ClickAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        DriverSession.getSession().click(locator, scrollToFindElement)
         return pass()
     }
-
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
-    }
 }
 
+/**
+ * Clicks on the element [element] of the current page.
+ *
+ * @param element the element to click on
+ * @param function the block that configures the action before it runs, for example sets the name of the step
+ */
 fun click(element: Element, function: (ClickAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = ClickAction(element)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(ClickAction(element), function)
 }
 
+/**
+ * Clicks on the element of the current page that is named [elementName].
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the element on the current page
+ * @param function the block that configures the action before it runs, for example sets the name of the step
+ */
 @Deprecated("Use an Element class object instead of a string")
 fun click(elementName: String, function: (ClickAction.() -> Unit)? = null): ActionData {
     val (element, result) = ActionHelper().getElement(elementName)

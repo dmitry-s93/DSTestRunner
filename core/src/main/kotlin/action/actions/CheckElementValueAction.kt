@@ -15,25 +15,23 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import org.awaitility.Awaitility
 import org.awaitility.core.ConditionTimeoutException
 import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 import java.time.Duration
 
-class CheckElementValueAction(private val element: Element, expectedValue: String) : ActionReturn(), Action {
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
+class CheckElementValueAction(element: Element, expectedValue: String) : ElementAction(element) {
     private val expectedValue: String = ValueStorage.replace(expectedValue)
     private var elementValue: String? = null
-    private val locatorArguments = ArrayList<String>()
     private var waitForExpectedValue: Boolean = false
     private var regexMode: Boolean = false
     var scrollToFindElement: Boolean? = null
@@ -42,32 +40,26 @@ class CheckElementValueAction(private val element: Element, expectedValue: Strin
         return Localization.get("CheckElementValueAction.DefaultName", element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            val driverSession = DriverSession.getSession()
-            if (waitForExpectedValue) {
-                try {
-                    Awaitility.await()
-                        .atLeast(Duration.ofMillis(0))
-                        .pollDelay(Duration.ofMillis(100))
-                        .atMost(Duration.ofMillis(driverSession.getElementTimeout()))
-                        .until {
-                            elementValue = driverSession.getElementValue(elementLocator, scrollToFindElement)
-                            isValueMatch(elementValue!!, expectedValue)
-                        }
-                } catch (_: ConditionTimeoutException) {
-                    return fail(Localization.get("CheckElementValueAction.ElementValueNotMatch", elementValue, expectedValue))
-                }
-            } else {
-                elementValue = driverSession.getElementValue(elementLocator, scrollToFindElement)
-                if (!isValueMatch(elementValue!!, expectedValue))
-                    return fail(Localization.get("CheckElementValueAction.ElementValueNotMatch", elementValue, expectedValue))
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        val driverSession = DriverSession.getSession()
+        if (waitForExpectedValue) {
+            try {
+                Awaitility.await()
+                    .atLeast(Duration.ofMillis(0))
+                    .pollDelay(Duration.ofMillis(100))
+                    .atMost(Duration.ofMillis(driverSession.getElementTimeout()))
+                    .until {
+                        elementValue = driverSession.getElementValue(locator, scrollToFindElement)
+                        isValueMatch(elementValue!!, expectedValue)
+                    }
+            } catch (_: ConditionTimeoutException) {
+                return fail(Localization.get("CheckElementValueAction.ElementValueNotMatch", elementValue, expectedValue))
             }
-        } catch (e: Exception) {
-            return broke(Localization.get("CheckElementValueAction.GeneralError", e.message), e.stackTraceToString())
+        } else {
+            elementValue = driverSession.getElementValue(locator, scrollToFindElement)
+            if (!isValueMatch(elementValue!!, expectedValue))
+                return fail(Localization.get("CheckElementValueAction.ElementValueNotMatch", elementValue, expectedValue))
         }
         return pass()
     }
@@ -78,24 +70,15 @@ class CheckElementValueAction(private val element: Element, expectedValue: Strin
         return currentValue == expectedValue
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        parameters["elementValue"] = elementValue.toString()
-        if (expectedValue != elementValue)
-            parameters["expectedValue"] = expectedValue
-        parameters["waitForExpectedValue"] = waitForExpectedValue.toString()
-        if (regexMode)
-            parameters["regexMode"] = "true"
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
+    override fun getParameters(): Map<String, Any> {
+        return super.getParameters() + parameters {
+            "elementValue" to elementValue
+            if (expectedValue != elementValue)
+                "expectedValue" to expectedValue
+            "waitForExpectedValue" to waitForExpectedValue
+            if (regexMode)
+                "regexMode" to true
+        }
     }
 
     /**
@@ -113,21 +96,37 @@ class CheckElementValueAction(private val element: Element, expectedValue: Strin
     }
 }
 
+/**
+ * Checks that the value of the element [element] is equal to [expectedValue].
+ *
+ * Without the wait the value is read once and the step fails when it differs from the expected
+ * one. With `waitForExpectedValue()` the value is read again until it matches or the timeout of
+ * the driver expires. With `regexMode()` the value is compared with the expected one as a regular
+ * expression.
+ *
+ * @param element the element whose value is checked
+ * @param expectedValue the value that the element is expected to have; the placeholders of the test storage are substituted
+ * @param function the block that configures the action before it runs
+ */
 fun checkElementValue(
     element: Element,
     expectedValue: String,
     function: (CheckElementValueAction.() -> Unit)? = null
 ): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = CheckElementValueAction(element, expectedValue)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(CheckElementValueAction(element, expectedValue), function)
 }
 
+/**
+ * Checks that the value of the element of the current page that is named [elementName] is equal to
+ * [expectedValue].
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the element on the current page
+ * @param expectedValue the value that the element is expected to have; the placeholders of the test storage are substituted
+ * @param function the block that configures the action before it runs
+ */
 @Deprecated("Use an Element class object instead of a string")
 fun checkElementValue(
     elementName: String,

@@ -15,42 +15,29 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class NavigateBackAction : ActionReturn(), Action {
+class NavigateBackAction : BaseAction() {
     override fun getName(): String {
         return Localization.get("NavigateBackAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.getSession().navigateBack()
-        } catch (e: Exception) {
-            return broke(Localization.get("NavigateBackAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.getSession().navigateBack()
         return pass()
-    }
-
-    override fun getParameters(): HashMap<String, String> {
-        return HashMap()
     }
 }
 
 /**
  * Goes back
+ *
+ * @param function the block that configures the action before it runs
  */
 fun navigateBack(function: (NavigateBackAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = NavigateBackAction()
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(NavigateBackAction(), function)
 }

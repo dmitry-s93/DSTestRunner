@@ -15,42 +15,38 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
 import action.helper.NetworkSpeed
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class SetNetworkSpeedAction(private val networkSpeed: NetworkSpeed) : ActionReturn(), Action {
+class SetNetworkSpeedAction(private val networkSpeed: NetworkSpeed) : BaseAction() {
     override fun getName(): String {
         return Localization.get("SetNetworkSpeedAction.DefaultName", networkSpeed.name)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.getSession().setNetworkSpeed(networkSpeed)
-        } catch (e: Exception) {
-            return broke(Localization.get("SetNetworkSpeedAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.getSession().setNetworkSpeed(networkSpeed)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["networkSpeed"] = networkSpeed.name
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "networkSpeed" to networkSpeed
+        }
     }
 }
 
+/**
+ * Sets the throughput of the network connection of the Android device or emulator.
+ *
+ * @param networkSpeed the network speed mode to set
+ * @param function the block that configures the action before it runs
+ */
 fun setNetworkSpeed(networkSpeed: NetworkSpeed, function: (SetNetworkSpeedAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = SetNetworkSpeedAction(networkSpeed)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(SetNetworkSpeedAction(networkSpeed), function)
 }

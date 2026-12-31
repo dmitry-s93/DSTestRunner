@@ -15,71 +15,58 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 import java.io.File
 
-class UploadFileAction(private val element: Element, filePath: String) : ActionReturn(), Action {
+class UploadFileAction(element: Element, filePath: String) : ElementAction(element) {
     private val file: String = ValueStorage.replace(filePath)
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
 
     override fun getName(): String {
         return Localization.get("UploadFileAction.DefaultName", File(file).name, element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            DriverSession.getSession().uploadFile(elementLocator, file)
-        } catch (e: Exception) {
-            return broke(Localization.get("UploadFileAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        DriverSession.getSession().uploadFile(locator, file)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        parameters["file"] = file
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
+    override fun getParameters(): Map<String, Any> {
+        return super.getParameters() + parameters {
+            "file" to file
+        }
     }
 }
 
 /**
  * Uploads the file in the file upload field
+ *
+ * @param element the file upload field
+ * @param filePath the path to the file to upload; the placeholders of the test storage are substituted
+ * @param function the block that configures the action before it runs
  */
 fun uploadFile(element: Element, filePath: String, function: (UploadFileAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = UploadFileAction(element, filePath)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(UploadFileAction(element, filePath), function)
 }
 
 /**
- * Uploads the file in the file upload field
+ * Uploads the file in the file upload field of the current page that is named [elementName].
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the file upload field on the current page
+ * @param filePath the path to the file to upload; the placeholders of the test storage are substituted
+ * @param function the block that configures the action before it runs
  */
 @Deprecated("Use an Element class object instead of a string")
 fun uploadFile(elementName: String, filePath: String, function: (UploadFileAction.() -> Unit)? = null): ActionData {

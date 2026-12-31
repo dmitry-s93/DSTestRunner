@@ -15,20 +15,17 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
-import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 
-class IsNotExistAction(private val element: Element) : ActionReturn(), Action {
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
+class IsNotExistAction(element: Element) : ElementAction(element) {
     var scrollToFindElement: Boolean? = null
     var waitAtMostMillis: Long? = null
 
@@ -36,52 +33,38 @@ class IsNotExistAction(private val element: Element) : ActionReturn(), Action {
         return Localization.get("IsNotExistAction.DefaultName", element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            if (!DriverSession.getSession().isNotExist(elementLocator, scrollToFindElement, waitAtMostMillis))
-                return fail(Localization.get("IsNotExistAction.ElementIsPresent"))
-        } catch (e: Exception) {
-            return broke(Localization.get("IsNotExistAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        if (!DriverSession.getSession().isNotExist(locator, scrollToFindElement, waitAtMostMillis))
+            return fail(Localization.get("IsNotExistAction.ElementIsPresent"))
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        if (waitAtMostMillis != null)
-            parameters["waitAtMostMillis"] = waitAtMostMillis.toString()
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
+    override fun getParameters(): Map<String, Any> {
+        return super.getParameters() + parameters {
+            "waitAtMostMillis" to waitAtMostMillis
+        }
     }
 }
 
 /**
  * Checks for the absence of the [element] on the page
+ *
+ * @param element the element that is expected to be absent on the page
+ * @param function the block that configures the action before it runs
  */
 fun isNotExist(element: Element, function: (IsNotExistAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = IsNotExistAction(element)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(IsNotExistAction(element), function)
 }
 
 /**
- * Checks for the absence of the element [elementName] on the page
+ * Checks for the absence of the element of the current page that is named [elementName].
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the element on the current page
+ * @param function the block that configures the action before it runs
  */
 @Deprecated("Use an Element class object instead of a string")
 fun isNotExist(elementName: String, function: (IsNotExistAction.() -> Unit)? = null): ActionData {

@@ -97,38 +97,65 @@ The rules of the layers:
 ## Adding an action
 
 1. Create the class of the action in the package of its platform: `action.actions`, `action.actions.web` or
-   `action.actions.mobile`. The class implements `Action` and extends `ActionReturn`:
+   `action.actions.mobile`. The class extends `ElementAction` when it works with an element of the page, or
+   `BaseAction` otherwise; both are the heirs of `ActionReturn`, so the block of the action can set the name
+   of the step and the action returns the results through `pass()`, `fail(...)` and `broke(...)`:
 
    ```kotlin
-   class MyAction(private val element: Element) : ActionReturn(), Action {
-       private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
+   class MyAction(element: Element) : ElementAction(element) {
 
        override fun getName(): String {
            return Localization.get("MyAction.DefaultName", element.displayName)
        }
 
-       override fun execute(): ActionResult {
-           try {
-               if (elementLocator.value.isEmpty())
-                   return broke(Localization.get("General.ElementLocatorNotSpecified"))
-               DriverSession.getSession().myOperation(elementLocator)
-           } catch (e: Exception) {
-               return broke(Localization.get("MyAction.GeneralError", e.message), e.stackTraceToString())
-           }
+       override fun perform(): ActionResult {
+           val locator = resolveLocator() ?: return brokeEmptyLocator()
+           DriverSession.getSession().myOperation(locator)
            return pass()
        }
 
-       override fun getParameters(): HashMap<String, String> {
-           val parameters = HashMap<String, String>()
-           parameters["elementName"] = element.displayName
-           parameters["elementLocator"] = elementLocator.value
-           return parameters
+       override fun getParameters(): Map<String, Any> {
+           return super.getParameters() + parameters {
+               "myValue" to myValue
+           }
        }
    }
    ```
 
-2. Add the function of the action: it creates the class, calls the block of the parameters, executes the
-   action and returns the `ActionData` with the times of the start and the stop.
+   `perform()` is the body of the action: an exception that it throws is caught by `BaseAction`, so the step
+   becomes broken with the message of the action and the trace of the exception. An action writes no block
+   of the exception handling of its own, and an explicit `broke(...)` or `fail(...)` is used only for a check
+   of the conditions of the step that throws nothing, for example an empty URL of a page. The key of the
+   message about an error is built from the name of the class; an action whose message is stored under
+   another key overrides `getErrorKey()` and returns that key.
+
+   `ElementAction` keeps the element, resolves its locator with the arguments of the locator and adds
+   `elementName` and `elementLocator` to the parameters of the step. An action of an element that has
+   parameters of its own overrides `getParameters()` and adds them to `super.getParameters()`.
+
+   The parameters are collected by the builder `parameters { }`: the values keep their own types, a null
+   value and an empty collection are not added, and an element, a locator, a rectangle and an enumeration
+   constant are normalized to their simple values. The keys of the parameters are written in `camelCase`; a
+   key that the user sets in the configuration is kept as it is.
+
+2. Add the function of the action: it runs the action through `runAction`, which measures the times of the
+   step, applies the block of the action, executes the action, collects the parameters, resolves the name of
+   the step and takes the screenshot of an action that implements `HasScreenshot`. The function carries the
+   KDoc of the action: the description of what the action does and the `@param` tag for every parameter of
+   the function, including `function`:
+
+   ```kotlin
+   /**
+    * Performs the operation on the element [element].
+    *
+    * @param element the element to perform the operation on
+    * @param function the block that configures the action before it runs
+    */
+   fun myAction(element: Element, function: (MyAction.() -> Unit)? = null): ActionData {
+       return runAction(MyAction(element), function)
+   }
+   ```
+
 3. Add the operation to the `Driver` interface: a method with a default implementation that throws
    `NotImplementedError`, the message is `Method not implemented for this driver instance`; implement the
    method in the drivers that support the action.

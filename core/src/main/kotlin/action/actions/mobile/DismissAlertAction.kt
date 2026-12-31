@@ -15,47 +15,37 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class DismissAlertAction(private val buttonLabel: String?) : ActionReturn(), Action {
+class DismissAlertAction(private val buttonLabel: String?) : BaseAction() {
     override fun getName(): String {
         return Localization.get("DismissAlertAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.getSession().dismissAlert(buttonLabel)
-        } catch (e: Exception) {
-            return broke(Localization.get("DismissAlertAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.getSession().dismissAlert(buttonLabel)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        if (buttonLabel != null)
-            parameters["buttonLabel"] = buttonLabel
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "buttonLabel" to buttonLabel
+        }
     }
 }
 
 /**
  * Dismisses an alert
  *
- * [buttonLabel] - button to press (for iOS only)
+ * @param buttonLabel the label of the button to press, iOS only; the first button of the alert is pressed when it is not set
+ * @param function the block that configures the action before it runs
  */
 fun dismissAlert(buttonLabel: String? = null, function: (DismissAlertAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = DismissAlertAction(buttonLabel)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(DismissAlertAction(buttonLabel), function)
 }

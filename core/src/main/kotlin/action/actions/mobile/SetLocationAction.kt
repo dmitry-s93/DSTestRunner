@@ -15,45 +15,39 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class SetLocationAction(private val latitude: Double, private val longitude: Double) : ActionReturn(), Action {
+class SetLocationAction(private val latitude: Double, private val longitude: Double) : BaseAction() {
     override fun getName(): String {
         return Localization.get("SetLocationAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.getSession().setLocation(latitude, longitude)
-        } catch (e: Exception) {
-            return broke(Localization.get("SetLocationAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.getSession().setLocation(latitude, longitude)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["latitude"] = latitude.toString()
-        parameters["longitude"] = longitude.toString()
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "latitude" to latitude
+            "longitude" to longitude
+        }
     }
 }
 
 /**
  * Sets the location of the mobile device ([latitude] and [longitude])
+ *
+ * @param latitude the latitude to set
+ * @param longitude the longitude to set
+ * @param function the block that configures the action before it runs
  */
 fun setLocation(latitude: Double, longitude: Double, function: (SetLocationAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = SetLocationAction(latitude, longitude)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(SetLocationAction(latitude, longitude), function)
 }

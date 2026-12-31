@@ -15,16 +15,17 @@
 
 package action.actions.web
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import test.page.Page
 import test.page.PageData
 
-class SwitchToWindowAction(private val page: Page?) : ActionReturn(), Action {
+class SwitchToWindowAction(private val page: Page?) : BaseAction() {
     private val pageUrl: String? = page?.pageData?.getUrl()
     private val pageName: String? = page?.pageData?.pageName
 
@@ -34,23 +35,17 @@ class SwitchToWindowAction(private val page: Page?) : ActionReturn(), Action {
         return Localization.get("SwitchToWindowAction.DefaultNameWithPage", pageName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            if (!DriverSession.getSession().switchToWindow(pageUrl))
-                return fail(Localization.get("SwitchToWindowAction.UnableToFindWindow"))
-        } catch (e: Exception) {
-            return broke(Localization.get("SwitchToWindowAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        if (!DriverSession.getSession().switchToWindow(pageUrl))
+            return fail(Localization.get("SwitchToWindowAction.UnableToFindWindow"))
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        if (pageName != null)
-            parameters["pageName"] = pageName
-        if (!pageUrl.isNullOrEmpty())
-            parameters["pageUrl"] = pageUrl
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "pageName" to pageName
+            "pageUrl" to pageUrl?.takeIf { it.isNotEmpty() }
+        }
     }
 }
 
@@ -58,22 +53,21 @@ class SwitchToWindowAction(private val page: Page?) : ActionReturn(), Action {
  * Switches to the window with [page]
  *
  * Switches to the first other window (if [page] is not specified)
+ *
+ * @param page the page whose window is activated; the first other window is activated when it is not set
+ * @param function the block that configures the action before it runs
  */
 fun switchToWindow(page: Page?, function: (SwitchToWindowAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = SwitchToWindowAction(page)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(SwitchToWindowAction(page), function)
 }
 
 /**
  * Switches to the window with [pageData]
  *
  * Switches to the first other window (if [pageData] is not specified)
+ *
+ * @param pageData the data of the page whose window is activated; the first other window is activated when it is not set
+ * @param function the block that configures the action before it runs
  */
 @Deprecated("Use Page class object instead of PageData")
 fun switchToWindow(pageData: PageData?, function: (SwitchToWindowAction.() -> Unit)? = null): ActionData {

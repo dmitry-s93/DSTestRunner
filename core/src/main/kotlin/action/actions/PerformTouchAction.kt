@@ -15,15 +15,13 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.runAction
 import config.Localization
 import driver.DriverSession
-import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 import java.awt.Point
 
@@ -36,39 +34,17 @@ enum class ActionType {
 
 class TouchAction(val actionType: ActionType, val point: Point? = null, val millis: Long? = null)
 
-class PerformTouchAction(private val element: Element) : ActionReturn(), Action {
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
+class PerformTouchAction(element: Element) : ElementAction(element) {
     private val touchActions: MutableList<MutableList<TouchAction>> = mutableListOf()
 
     override fun getName(): String {
         return Localization.get("PerformTouchAction.DefaultName", element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            DriverSession.getSession().performTouchAction(elementLocator, touchActions)
-        } catch (e: Exception) {
-            return broke(Localization.get("PerformTouchAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        DriverSession.getSession().performTouchAction(locator, touchActions)
         return pass()
-    }
-
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
     }
 
     fun addAction(actionList: PointerActionFactory) {
@@ -125,17 +101,29 @@ class PerformTouchAction(private val element: Element) : ActionReturn(), Action 
     }
 }
 
+/**
+ * Performs a sequence of touch actions on the element [element].
+ *
+ * The touch actions are added by the block of the action through `addAction(pointer()...)`: a pause,
+ * a press, a release or a movement of the pointer to a point of the screen.
+ *
+ * @param element the element to perform the touch actions on
+ * @param function the block that configures the action before it runs
+ */
 fun performTouchAction(element: Element, function: (PerformTouchAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = PerformTouchAction(element)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(PerformTouchAction(element), function)
 }
 
+/**
+ * Performs a sequence of touch actions on the element of the current page that is named
+ * [elementName].
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the element on the current page
+ * @param function the block that configures the action before it runs
+ */
 @Deprecated("Use an Element class object instead of a string")
 fun performTouchAction(elementName: String, function: (PerformTouchAction.() -> Unit)? = null): ActionData {
     val (element, result) = ActionHelper().getElement(elementName)
