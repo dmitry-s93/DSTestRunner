@@ -16,7 +16,7 @@
 package config.reporter
 
 import logger.Logger
-import org.jetbrains.exposed.sql.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.json.JSONObject
 import reporter.database.DatabaseReporterUtils
 import storage.SessionParametersStorage

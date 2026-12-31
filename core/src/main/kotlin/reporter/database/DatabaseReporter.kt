@@ -18,17 +18,16 @@ package reporter.database
 import action.ActionStatus
 import action.ImageComparisonData
 import config.reporter.DatabaseReporterConfig
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
-import kotlinx.datetime.Instant.Companion.fromEpochMilliseconds
+import kotlin.time.Clock
+import kotlin.time.Instant
 import logger.Logger
 import org.apache.commons.lang3.StringUtils
-import org.jetbrains.exposed.sql.Column
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
-import org.jetbrains.exposed.sql.VarCharColumnType
-import org.jetbrains.exposed.sql.insert
-import org.jetbrains.exposed.sql.transactions.transaction
-import org.jetbrains.exposed.sql.update
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.VarCharColumnType
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import reporter.ErrorScreenshotArtifact
 import reporter.ImageComparisonArtifact
 import reporter.ReportReceiver
@@ -96,8 +95,8 @@ class DatabaseReporter : ReportReceiver {
             message = event.message,
             trace = event.trace,
             parameters = event.parameters,
-            startTime = fromEpochMilliseconds(event.startTime),
-            stopTime = fromEpochMilliseconds(event.stopTime),
+            startTime = Instant.fromEpochMilliseconds(event.startTime),
+            stopTime = Instant.fromEpochMilliseconds(event.stopTime),
             errorScreenshot = event.artifacts.filterIsInstance<ErrorScreenshotArtifact>().firstOrNull()?.image,
             imageComparisonData = event.artifacts.filterIsInstance<ImageComparisonArtifact>().firstOrNull()?.comparison
         )

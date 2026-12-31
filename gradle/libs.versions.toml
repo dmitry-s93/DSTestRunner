@@ -1,17 +1,17 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 selenium-java = "4.55.0"
 appium-java-client = "11.1.0"
-json = "20240303"
-commons-io = "2.16.1"
-awaitility = "4.2.1"
-opencsv = "5.9"
-httpclient5 = "5.3.1"
-postgresql = "42.7.3"
-rgxgen = "1.4"
-exposed = "0.54.0"
+json = "20261213"
+commons-io = "2.22.0"
+awaitility = "4.4.1"
+opencsv = "5.12.0"
+httpclient5 = "5.7"
+postgresql = "42.7.15"
+rgxgen = "3.1"
+exposed = "1.6.2"
 webp-imageio = "0.11.0"
-junit-platform-launcher = "1.14.5"
+junit-platform-launcher = "6.1.3"
 
 [libraries]
 selenium-java = { module = "org.seleniumhq.selenium:selenium-java", version.ref = "selenium-java" }

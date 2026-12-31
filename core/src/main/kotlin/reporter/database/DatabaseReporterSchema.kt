@@ -15,16 +15,17 @@
 
 package reporter.database
 
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
-import org.jetbrains.exposed.sql.Column
-import org.jetbrains.exposed.sql.Table
-import org.jetbrains.exposed.sql.kotlin.datetime.timestamp
+import kotlin.time.Clock
+import kotlin.time.Instant
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.java.javaUUID
+import org.jetbrains.exposed.v1.datetime.timestamp
 import java.util.UUID
 
 
 object ProjectsTable : Table("projects") {
-    val idRow: Column<UUID> = uuid("id")
+    val idRow: Column<UUID> = javaUUID("id")
     val nameRow: Column<String> = varchar("name", length = 100).uniqueIndex()
     val descriptionRow: Column<String?> = varchar("description", length = 500).nullable()
     val baselineImagesBaseDirRow: Column<String?> = text("baseline_images_base_dir").nullable()
@@ -37,8 +38,8 @@ object ProjectsTable : Table("projects") {
 }
 
 object RunsTable : Table("runs") {
-    val idRow: Column<UUID> = uuid("id")
-    val projectIdRow: Column<UUID> = uuid("project_id") references ProjectsTable.idRow
+    val idRow: Column<UUID> = javaUUID("id")
+    val projectIdRow: Column<UUID> = javaUUID("project_id") references ProjectsTable.idRow
     val nameRow: Column<String?> = varchar("name", length = 255).nullable()
     val startedAtRow: Column<Instant> = timestamp("started_at")
     val finishedAtRow: Column<Instant?> = timestamp("finished_at").nullable()
@@ -52,9 +53,9 @@ object RunsTable : Table("runs") {
 }
 
 object TestsTable : Table("tests") {
-    val idRow: Column<UUID> = uuid("id")
-    val projectIdRow: Column<UUID> = uuid("project_id") references ProjectsTable.idRow
-    val runIdRow: Column<UUID> = uuid("run_id") references RunsTable.idRow
+    val idRow: Column<UUID> = javaUUID("id")
+    val projectIdRow: Column<UUID> = javaUUID("project_id") references ProjectsTable.idRow
+    val runIdRow: Column<UUID> = javaUUID("run_id") references RunsTable.idRow
     val identifierRow: Column<String> = varchar("identifier", length = 255)
     val nameRow: Column<String> = varchar("name", length = 500)
     val startTimeRow: Column<Instant> = timestamp("start_time")
@@ -64,8 +65,8 @@ object TestsTable : Table("tests") {
 }
 
 object StepsTable : Table("steps") {
-    val idRow: Column<UUID> = uuid("id")
-    val testIdRow: Column<UUID> = uuid("test_id") references TestsTable.idRow
+    val idRow: Column<UUID> = javaUUID("id")
+    val testIdRow: Column<UUID> = javaUUID("test_id") references TestsTable.idRow
     val parentStepIdRow: Column<UUID?> = optReference("parent_step_id", idRow)
     val identifierRow: Column<String> = varchar("identifier", length = 255)
     val nameRow: Column<String> = varchar("name", length = 500)
@@ -81,19 +82,19 @@ object StepsTable : Table("steps") {
 }
 
 object StepParametersTable : Table("step_parameters") {
-    val stepIdRow: Column<UUID> = (uuid("step_id") references StepsTable.idRow).index()
+    val stepIdRow: Column<UUID> = (javaUUID("step_id") references StepsTable.idRow).index()
     val nameRow: Column<String> = varchar("name", length = 255)
     val valueRow: Column<String?> = text("value").nullable()
 }
 
 object ErrorImagesTable : Table("error_images") {
-    val stepIdRow: Column<UUID> = (uuid("step_id") references StepsTable.idRow).uniqueIndex()
+    val stepIdRow: Column<UUID> = (javaUUID("step_id") references StepsTable.idRow).uniqueIndex()
     val imageRow: Column<ByteArray> = binary("image")
     val createdAtRow: Column<Instant> = timestamp("created_at").clientDefault { Clock.System.now() }
 }
 
 object ImageComparisonInfoTable : Table("image_comparison_info") {
-    val stepIdRow: Column<UUID> = (uuid("step_id") references StepsTable.idRow).uniqueIndex()
+    val stepIdRow: Column<UUID> = (javaUUID("step_id") references StepsTable.idRow).uniqueIndex()
     val actualImagePathRow: Column<String> = text("actual_image_path")
     val baselineImagePathRow: Column<String?> = text("baseline_image_path").nullable()
     val diffImagePathRow: Column<String?> = text("diff_image_path").nullable()

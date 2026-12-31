@@ -66,7 +66,7 @@ class CheckInputFieldAction(element: Element) : ElementAction(element) {
         if (maxSize == null)
             return ""
         val genCharsCount = maxSize!! * 2
-        val generatedString = RgxGen("$allowedChars{$genCharsCount}").generate()
+        val generatedString = RgxGen.parse("$allowedChars{$genCharsCount}").generate()
         DriverSession.getSession().setValue(locator, generatedString)
         val value = DriverSession.getSession().getElementValue(locator)
         if (value.length != maxSize) {
@@ -79,7 +79,7 @@ class CheckInputFieldAction(element: Element) : ElementAction(element) {
     private fun checkAllowedChars(locator: Locator): String {
         if (doNotCheckAllowedChars)
             return ""
-        val generatedString = removeDuplicateChars(RgxGen("$allowedChars{256}").generate())
+        val generatedString = removeDuplicateChars(RgxGen.parse("$allowedChars{256}").generate())
         DriverSession.getSession().setValue(locator, generatedString)
         val value = DriverSession.getSession().getElementValue(locator)
         var valueLength = value.length
@@ -100,7 +100,7 @@ class CheckInputFieldAction(element: Element) : ElementAction(element) {
     private fun checkNotAllowedChars(locator: Locator): String {
         if (allowedChars == ".")
             return ""
-        val generatedString = removeDuplicateChars(RgxGen("$allowedChars{256}").generateNotMatching())
+        val generatedString = removeDuplicateChars(RgxGen.parse("$allowedChars{256}").generateNotMatching())
         DriverSession.getSession().setValue(locator, generatedString)
         val value = DriverSession.getSession().getElementValue(locator)
         if (value.isNotEmpty())
@@ -111,7 +111,7 @@ class CheckInputFieldAction(element: Element) : ElementAction(element) {
     private fun checkPattern(locator: Locator): String {
         if (pattern == null)
             return ""
-        val generatedString = RgxGen(pattern).generate()
+        val generatedString = RgxGen.parse(pattern).generate()
         DriverSession.getSession().setValue(locator, generatedString)
         val value = DriverSession.getSession().getElementValue(locator)
         if (value != generatedString)
