@@ -15,10 +15,11 @@
 
 package action.actions.web
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import config.WebDriverConfig
 import driver.DriverSession
@@ -28,7 +29,7 @@ import storage.PageStorage
 import test.page.Page
 import test.page.PageData
 
-class OpenBrowserAction(private val page: Page, private val browserType: BrowserType) : ActionReturn(), Action {
+class OpenBrowserAction(private val page: Page, private val browserType: BrowserType) : BaseAction() {
     private val pageUrl: String = page.pageData.getUrl()
     private val pageName: String = page.pageData.pageName
 
@@ -36,40 +37,43 @@ class OpenBrowserAction(private val page: Page, private val browserType: Browser
         return Localization.get("OpenBrowserAction.DefaultName", pageName)
     }
 
-    override fun execute(): ActionResult {
+    override fun perform(): ActionResult {
         PageStorage.setCurrentPage(page.pageData)
         if (pageUrl.isEmpty())
             return broke(Localization.get("General.PageUrlNotSpecified"))
-        try {
-            CurrentBrowser.setBrowserType(browserType)
-            DriverSession.createSession()
-            DriverSession.getSession().setPage(pageUrl)
-        } catch (e: Exception) {
-            return broke(Localization.get("OpenBrowserAction.GeneralError", e.message), e.stackTraceToString())
-        }
+        CurrentBrowser.setBrowserType(browserType)
+        DriverSession.createSession()
+        DriverSession.getSession().setPage(pageUrl)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["pageName"] = pageName
-        parameters["pageUrl"] = pageUrl
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "pageName" to pageName
+            "pageUrl" to pageUrl
+        }
     }
 }
 
+/**
+ * Opens the browser and loads the page [page].
+ *
+ * @param page the page to open
+ * @param browserType the browser to start; the browser of the configuration is used when it is not set
+ * @param function the block that configures the action before it runs
+ */
 fun openBrowser(page: Page, browserType: BrowserType = WebDriverConfig.browserType, function: (OpenBrowserAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = OpenBrowserAction(page, browserType)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(OpenBrowserAction(page, browserType), function)
 }
 
+/**
+ * Opens the browser and loads the page with the data [page].
+ *
+ * @param page the data of the page to open
+ * @param browserType the browser to start; the browser of the configuration is used when it is not set
+ * @param function the block that configures the action before it runs
+ */
 @Deprecated("Use Page class object instead of PageData")
 fun openBrowser(page: PageData, browserType: BrowserType = WebDriverConfig.browserType, function: (OpenBrowserAction.() -> Unit)? = null): ActionData {
-    return  openBrowser(Page(page), browserType, function)
+    return openBrowser(Page(page), browserType, function)
 }

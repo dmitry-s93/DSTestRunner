@@ -15,22 +15,20 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.parameters
+import action.runAction
 import com.github.curiousoddman.rgxgen.RgxGen
 import config.Localization
 import driver.DriverSession
-import storage.ValueStorage
 import test.element.Locator
 import test.page.Element
 
 
-class CheckInputFieldAction(private val element: Element) : ActionReturn(), Action {
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
+class CheckInputFieldAction(element: Element) : ElementAction(element) {
     private var doNotCheckAllowedChars: Boolean = false
 
     var maxSize: Int? = null
@@ -41,37 +39,36 @@ class CheckInputFieldAction(private val element: Element) : ActionReturn(), Acti
         return Localization.get("CheckFieldAction.DefaultName", element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
+    override fun getErrorKey(): String {
+        return "CheckFieldAction.GeneralError"
+    }
 
-            if (maxSize == null) maxSize = element.maxSize
-            if (pattern == null) pattern = element.pattern
-            if (allowedChars.isNullOrEmpty()) allowedChars = element.allowedChars
-            if (allowedChars.isNullOrEmpty())
-                allowedChars = "."
-            else
-                allowedChars = "[$allowedChars]"
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
 
-            val result = checkFieldSize() + checkAllowedChars() + checkNotAllowedChars() + checkPattern()
-            if (result.isNotEmpty()) {
-                return fail(result.substring(0, result.length - 1))
-            }
-        } catch (e: Exception) {
-            return broke(Localization.get("CheckFieldAction.GeneralError", e.message), e.stackTraceToString())
+        if (maxSize == null) maxSize = element.maxSize
+        if (pattern == null) pattern = element.pattern
+        if (allowedChars.isNullOrEmpty()) allowedChars = element.allowedChars
+        if (allowedChars.isNullOrEmpty())
+            allowedChars = "."
+        else
+            allowedChars = "[$allowedChars]"
+
+        val result = checkFieldSize(locator) + checkAllowedChars(locator) +
+            checkNotAllowedChars(locator) + checkPattern(locator)
+        if (result.isNotEmpty()) {
+            return fail(result.substring(0, result.length - 1))
         }
         return pass()
     }
 
-    private fun checkFieldSize(): String {
+    private fun checkFieldSize(locator: Locator): String {
         if (maxSize == null)
             return ""
         val genCharsCount = maxSize!! * 2
         val generatedString = RgxGen("$allowedChars{$genCharsCount}").generate()
-        DriverSession.getSession().setValue(elementLocator, generatedString)
-        val value = DriverSession.getSession().getElementValue(elementLocator)
+        DriverSession.getSession().setValue(locator, generatedString)
+        val value = DriverSession.getSession().getElementValue(locator)
         if (value.length != maxSize) {
             val currentSize = if (value.length == genCharsCount) "≥${value.length}" else value.length
             return Localization.get("CheckFieldAction.ValueLengthIsNotAsExpected", currentSize, maxSize) + "\n"
@@ -79,12 +76,12 @@ class CheckInputFieldAction(private val element: Element) : ActionReturn(), Acti
         return ""
     }
 
-    private fun checkAllowedChars(): String {
+    private fun checkAllowedChars(locator: Locator): String {
         if (doNotCheckAllowedChars)
             return ""
         val generatedString = removeDuplicateChars(RgxGen("$allowedChars{256}").generate())
-        DriverSession.getSession().setValue(elementLocator, generatedString)
-        val value = DriverSession.getSession().getElementValue(elementLocator)
+        DriverSession.getSession().setValue(locator, generatedString)
+        val value = DriverSession.getSession().getElementValue(locator)
         var valueLength = value.length
         if (generatedString.length < valueLength)
             valueLength = generatedString.length
@@ -100,23 +97,23 @@ class CheckInputFieldAction(private val element: Element) : ActionReturn(), Acti
         return ""
     }
 
-    private fun checkNotAllowedChars(): String {
+    private fun checkNotAllowedChars(locator: Locator): String {
         if (allowedChars == ".")
             return ""
         val generatedString = removeDuplicateChars(RgxGen("$allowedChars{256}").generateNotMatching())
-        DriverSession.getSession().setValue(elementLocator, generatedString)
-        val value = DriverSession.getSession().getElementValue(elementLocator)
+        DriverSession.getSession().setValue(locator, generatedString)
+        val value = DriverSession.getSession().getElementValue(locator)
         if (value.isNotEmpty())
             return Localization.get("CheckFieldAction.PossibleToEnterUnallowedCharacters", value) + "\n"
         return ""
     }
 
-    private fun checkPattern(): String {
+    private fun checkPattern(locator: Locator): String {
         if (pattern == null)
             return ""
         val generatedString = RgxGen(pattern).generate()
-        DriverSession.getSession().setValue(elementLocator, generatedString)
-        val value = DriverSession.getSession().getElementValue(elementLocator)
+        DriverSession.getSession().setValue(locator, generatedString)
+        val value = DriverSession.getSession().getElementValue(locator)
         if (value != generatedString)
             return Localization.get("CheckFieldAction.ValueDoesNotMatchExpected", value, generatedString) + "\n"
         return ""
@@ -134,26 +131,15 @@ class CheckInputFieldAction(private val element: Element) : ActionReturn(), Acti
         return stringBuilder.toString()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        if (maxSize != null)
-            parameters["maxSize"] = maxSize.toString()
-        if (pattern != null)
-            parameters["pattern"] = pattern.toString()
-        if (allowedChars != ".")
-            parameters["allowedCharsPattern"] = allowedChars.toString()
-        if (doNotCheckAllowedChars)
-            parameters["doNotCheckAllowedChars"] = "true"
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
+    override fun getParameters(): Map<String, Any> {
+        return super.getParameters() + parameters {
+            "maxSize" to maxSize
+            "pattern" to pattern
+            if (allowedChars != ".")
+                "allowedCharsPattern" to allowedChars
+            if (doNotCheckAllowedChars)
+                "doNotCheckAllowedChars" to true
+        }
     }
 
     fun doNotCheckAllowedChars() {
@@ -162,21 +148,28 @@ class CheckInputFieldAction(private val element: Element) : ActionReturn(), Acti
 }
 
 /**
- * Checks the value of the input field [element] against certain parameters
+ * Checks the value of the input field [element] against certain parameters.
+ *
+ * The action enters the generated values into the field and compares what the field keeps with the
+ * limits of the element and of the action: the maximum length, the characters that are allowed, the
+ * characters that are not allowed and the pattern of the value.
+ *
+ * @param element the input field to check
+ * @param function the block that configures the action before it runs
  */
 fun checkInputField(element: Element, function: (CheckInputFieldAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = CheckInputFieldAction(element)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(CheckInputFieldAction(element), function)
 }
 
 /**
- * Checks the value of the input field [elementName] against certain parameters
+ * Checks the value of the input field of the current page that is named [elementName] against
+ * certain parameters.
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the input field on the current page
+ * @param function the block that configures the action before it runs
  */
 @Deprecated("Use an Element class object instead of a string")
 fun checkInputField(elementName: String, function: (CheckInputFieldAction.() -> Unit)? = null): ActionData {

@@ -15,10 +15,11 @@
 
 package action.actions.web
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import org.apache.hc.core5.http.NameValuePair
@@ -29,7 +30,7 @@ import storage.ValueStorage
 import test.page.Page
 import test.page.PageData
 
-class SetPageAction(private val page: Page) : ActionReturn(), Action {
+class SetPageAction(private val page: Page) : BaseAction() {
     @SuppressWarnings("WeakerAccess")
     var pageUrl: String? = null
     private val pageName: String = page.pageData.pageName
@@ -40,26 +41,22 @@ class SetPageAction(private val page: Page) : ActionReturn(), Action {
         return Localization.get("SetPageAction.DefaultName", pageName)
     }
 
-    override fun execute(): ActionResult {
+    override fun perform(): ActionResult {
         PageStorage.setCurrentPage(page.pageData)
         if (pageUrl == null)
             pageUrl = page.pageData.getUrl(urlArguments)
         if (pageUrl.isNullOrEmpty())
             return broke(Localization.get("General.PageUrlNotSpecified"))
-        try {
-            pageUrl = URIBuilder(pageUrl).addParameters(urlParameters).toString()
-            DriverSession.getSession().setPage(pageUrl!!)
-        } catch (e: Exception) {
-            return broke(Localization.get("SetPageAction.GeneralError", e.message), e.stackTraceToString())
-        }
+        pageUrl = URIBuilder(pageUrl).addParameters(urlParameters).toString()
+        DriverSession.getSession().setPage(pageUrl!!)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["pageName"] = pageName
-        parameters["pageUrl"] = pageUrl.toString()
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "pageName" to pageName
+            "pageUrl" to pageUrl
+        }
     }
 
     /**
@@ -79,22 +76,21 @@ class SetPageAction(private val page: Page) : ActionReturn(), Action {
 
 /**
  * Goes to page [page]
+ *
+ * @param page the page to open
+ * @param function the block that configures the action before it runs
  */
 fun setPage(page: Page, function: (SetPageAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = SetPageAction(page)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(SetPageAction(page), function)
 }
 
 /**
  * Goes to page [page]
+ *
+ * @param page the data of the page to open
+ * @param function the block that configures the action before it runs
  */
 @Deprecated("Use Page class object instead of PageData")
 fun setPage(page: PageData, function: (SetPageAction.() -> Unit)? = null): ActionData {
-    return  setPage(Page(page), function)
+    return setPage(Page(page), function)
 }

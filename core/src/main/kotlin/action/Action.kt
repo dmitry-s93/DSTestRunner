@@ -18,7 +18,15 @@ package action
 interface Action {
     fun getName(): String
     fun execute(): ActionResult
-    fun getParameters(): HashMap<String, String>
+
+    /**
+     * Returns the parameters of the step of the action.
+     *
+     * The values keep their own types: strings, numbers, booleans, collections and structures. An
+     * action that has no parameters of its own returns an empty map.
+     */
+    fun getParameters(): Map<String, Any> = emptyMap()
+
     fun pass(): ActionResult
     fun fail(message: String, trace: String?): ActionResult
     fun broke(message: String, trace: String?): ActionResult

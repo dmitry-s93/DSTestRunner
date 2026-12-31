@@ -17,7 +17,7 @@ package action
 
 class ActionData(
     val actionResult: ActionResult,
-    val actionParameters: HashMap<String, String>,
+    val actionParameters: Map<String, Any>,
     val actionName: String,
     val startTime: Long,
     val stopTime: Long,

@@ -15,55 +15,49 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class CheckAlertTextAction(private val text: String) : ActionReturn(), Action {
+class CheckAlertTextAction(private val text: String) : BaseAction() {
     private var alertText: String? = null
     @Suppress("MemberVisibilityCanBePrivate")
     var fullMatch = false
+
     override fun getName(): String {
         return Localization.get("CheckAlertTextAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            alertText = DriverSession.getSession().getAlertText()
-            if (fullMatch) {
-                if (alertText != text)
-                    return fail(Localization.get("CheckAlertTextAction.ValueDoesNotMatchExpected", alertText, text))
-            } else {
-                if (!alertText!!.contains(text))
-                    return fail(Localization.get("CheckAlertTextAction.ValueDoesNotContainText", text))
-            }
-        } catch (e: Exception) {
-            return broke(Localization.get("CheckAlertTextAction.GeneralError", e.message), e.stackTraceToString())
+    override fun perform(): ActionResult {
+        alertText = DriverSession.getSession().getAlertText()
+        if (fullMatch) {
+            if (alertText != text)
+                return fail(Localization.get("CheckAlertTextAction.ValueDoesNotMatchExpected", alertText, text))
+        } else {
+            if (!alertText!!.contains(text))
+                return fail(Localization.get("CheckAlertTextAction.ValueDoesNotContainText", text))
         }
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["text"] = text
-        parameters["alertText"] = alertText.toString()
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "text" to text
+            "alertText" to alertText
+        }
     }
 }
 
 /**
  * Checks the alert text
+ *
+ * @param text the text that the alert is expected to contain, or to be equal to when `fullMatch` is set
+ * @param function the block that configures the action before it runs
  */
 fun checkAlertText(text: String, function: (CheckAlertTextAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = CheckAlertTextAction(text)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(CheckAlertTextAction(text), function)
 }

@@ -15,18 +15,25 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.ElementAction
 import action.helper.ActionHelper
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import storage.ValueStorage
 import test.element.Locator
 import test.page.Element
 
-class SetValueToStorageAction(private val name: String, private var value: String?, private val element: Element?, private val attributeName: String?) : ActionReturn(), Action {
+class SetValueToStorageAction(
+    private val name: String,
+    private var value: String?,
+    private val element: Element?,
+    private val attributeName: String?
+) : BaseAction() {
     private var elementLocator: Locator? = null
     private val locatorArguments = ArrayList<String>()
 
@@ -34,38 +41,31 @@ class SetValueToStorageAction(private val name: String, private var value: Strin
         return Localization.get("SetValueToStorageAction.DefaultName", value, name)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            if (name.isEmpty())
-                return broke(Localization.get("SetValueToStorageAction.NameCanNotBeEmpty"))
-            if (value == null && element == null)
-                return broke(Localization.get("SetValueToStorageAction.RequiredParameterNotSpecified"))
-            if (value != null)
-                value = ValueStorage.replace(value!!)
-            if (element != null) {
-                elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-                if (elementLocator!!.value.isEmpty())
-                    return broke(Localization.get("General.ElementLocatorNotSpecified"))
-                value = DriverSession.getSession().getElementValue(elementLocator!!, attributeName = attributeName)
-            }
-            ValueStorage.setValue(name, value!!)
-            return pass()
-        } catch (e: Exception) {
-            return broke(Localization.get("SetValueToStorageAction.GeneralError", e.message), e.stackTraceToString())
+    override fun perform(): ActionResult {
+        if (name.isEmpty())
+            return broke(Localization.get("SetValueToStorageAction.NameCanNotBeEmpty"))
+        if (value == null && element == null)
+            return broke(Localization.get("SetValueToStorageAction.RequiredParameterNotSpecified"))
+        if (value != null)
+            value = ValueStorage.replace(value!!)
+        if (element != null) {
+            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
+            if (elementLocator!!.value.isEmpty())
+                return broke(Localization.get(ElementAction.EMPTY_LOCATOR_KEY))
+            value = DriverSession.getSession().getElementValue(elementLocator!!, attributeName = attributeName)
         }
+        ValueStorage.setValue(name, value!!)
+        return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["name"] = name
-        parameters["value"] = value.toString()
-        if (element != null)
-            parameters["elementName"] = element.toString()
-        if (elementLocator != null)
-            parameters["elementLocator"] = elementLocator!!.value
-        if (attributeName != null)
-            parameters["attributeName"] = attributeName
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "name" to name
+            "value" to value
+            "elementName" to element
+            "elementLocator" to elementLocator
+            "attributeName" to attributeName
+        }
     }
 
     /**
@@ -80,38 +80,35 @@ class SetValueToStorageAction(private val name: String, private var value: Strin
  * Adds the value in the test storage
  *
  * Requires [value] or [elementName]
+ *
+ * @param name the name of the variable of the test storage
+ * @param value the value to save; the placeholders of the test storage are substituted
+ * @param elementName the name of the element of the current page whose value is saved instead of [value]
+ * @param attributeName the name of the attribute of the element whose value is saved
+ * @param function the block that configures the action before it runs
  */
 fun setValueToStorage(name: String, value: String? = null, elementName: String? = null, attributeName: String? = null, function: (SetValueToStorageAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
     if (elementName != null) {
         val (element, result) = ActionHelper().getElement(elementName)
         if (element != null)
             return setValueToStorage(name, element, attributeName, function)
         val actionName = Localization.get("SetValueToStorageAction.DefaultName", value, name)
-        val stopTime = System.currentTimeMillis()
-        return ActionData(result!!, HashMap(), actionName, startTime, stopTime)
+        val time = System.currentTimeMillis()
+        return ActionData(result!!, HashMap(), actionName, time, time)
     }
-    val action = SetValueToStorageAction(name, value, null,  attributeName)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val actionName = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, actionName, startTime, stopTime)
+    return runAction(SetValueToStorageAction(name, value, null, attributeName), function)
 }
 
 /**
  * Adds the value in the test storage
  *
  * Requires [element]
+ *
+ * @param name the name of the variable of the test storage
+ * @param element the element whose value is saved in the test storage
+ * @param attributeName the name of the attribute of the element whose value is saved
+ * @param function the block that configures the action before it runs
  */
 fun setValueToStorage(name: String, element: Element, attributeName: String? = null, function: (SetValueToStorageAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = SetValueToStorageAction(name, null, element, attributeName)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val actionName = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, actionName, startTime, stopTime)
+    return runAction(SetValueToStorageAction(name, null, element, attributeName), function)
 }

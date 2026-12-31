@@ -15,45 +15,37 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class ActivateAppAction(private var bundleId: String?) : ActionReturn(), Action {
+class ActivateAppAction(private var bundleId: String?) : BaseAction() {
     override fun getName(): String {
         return Localization.get("ActivateAppAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.getSession().activateApp(bundleId)
-        } catch (e: Exception) {
-            return broke(Localization.get("ActivateAppAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.getSession().activateApp(bundleId)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        if (bundleId != null)
-            parameters["bundleId"] = bundleId.toString()
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "bundleId" to bundleId
+        }
     }
 }
 
 /**
  * Activates the application
+ *
+ * @param bundleId the identifier of the application; the application of the driver session is activated when it is not set
+ * @param function the block that configures the action before it runs
  */
 fun activateApp(bundleId: String? = null, function: (ActivateAppAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = ActivateAppAction(bundleId)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(ActivateAppAction(bundleId), function)
 }

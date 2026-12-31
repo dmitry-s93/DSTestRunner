@@ -15,15 +15,16 @@
 
 package action.actions.web
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import test.page.Page
 
-class CloseWindowAction(private val page: Page?) : ActionReturn(), Action {
+class CloseWindowAction(private val page: Page?) : BaseAction() {
     private val pageUrl: String? = page?.pageData?.getUrl()
 
     override fun getName(): String {
@@ -32,23 +33,17 @@ class CloseWindowAction(private val page: Page?) : ActionReturn(), Action {
         return Localization.get("CloseWindowAction.DefaultNameWithPage", page)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            if (!DriverSession.getSession().closeWindow(pageUrl))
-                return fail(Localization.get("CloseWindowAction.UnableToFindWindow"))
-        } catch (e: Exception) {
-            return broke(Localization.get("CloseWindowAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        if (!DriverSession.getSession().closeWindow(pageUrl))
+            return fail(Localization.get("CloseWindowAction.UnableToFindWindow"))
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        if (page != null)
-            parameters["pageName"] = page.pageData.pageName
-        if (!pageUrl.isNullOrEmpty())
-            parameters["pageUrl"] = pageUrl
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "pageName" to page?.pageData?.pageName
+            "pageUrl" to pageUrl?.takeIf { it.isNotEmpty() }
+        }
     }
 }
 
@@ -56,14 +51,10 @@ class CloseWindowAction(private val page: Page?) : ActionReturn(), Action {
  * Closes the window with [page]
  *
  * Closes the active window (if [page] is not specified)
+ *
+ * @param page the page whose window is closed; the active window is closed when it is not set
+ * @param function the block that configures the action before it runs
  */
 fun closeWindow(page: Page? = null, function: (CloseWindowAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = CloseWindowAction(page)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(CloseWindowAction(page), function)
 }

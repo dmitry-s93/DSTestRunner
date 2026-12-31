@@ -15,65 +15,57 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
 import action.helper.Direction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
-import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 
-class SwipeElementAction(private val element: Element, private val direction: Direction) : ActionReturn(), Action {
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
+class SwipeElementAction(element: Element, private val direction: Direction) : ElementAction(element) {
 
     override fun getName(): String {
         return Localization.get("SwipeElementAction.DefaultName", element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            DriverSession.getSession().swipeElement(elementLocator, direction)
-        } catch (e: Exception) {
-            return broke(Localization.get("SwipeElementAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        DriverSession.getSession().swipeElement(locator, direction)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        parameters["direction"] = direction.value
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
+    override fun getParameters(): Map<String, Any> {
+        return super.getParameters() + parameters {
+            "direction" to direction
+        }
     }
 }
 
+/**
+ * Swipes the element [element] in the given [direction].
+ *
+ * @param element the element to swipe
+ * @param direction the direction of the swipe
+ * @param function the block that configures the action before it runs
+ */
 fun swipeElement(element: Element, direction: Direction, function: (SwipeElementAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = SwipeElementAction(element, direction)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(SwipeElementAction(element, direction), function)
 }
 
+/**
+ * Swipes the element of the current page that is named [elementName] in the given [direction].
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the element on the current page
+ * @param direction the direction of the swipe
+ * @param function the block that configures the action before it runs
+ */
 @Deprecated("Use an Element class object instead of a string")
 fun swipeElement(elementName: String, direction: Direction, function: (SwipeElementAction.() -> Unit)? = null): ActionData {
     val (element, result) = ActionHelper().getElement(elementName)

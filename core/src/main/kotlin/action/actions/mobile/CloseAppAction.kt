@@ -15,43 +15,30 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.runAction
 import config.Localization
 import driver.DriverSession
 
-class CloseAppAction : ActionReturn(), Action {
+class CloseAppAction : BaseAction() {
 
     override fun getName(): String {
         return Localization.get("CloseAppAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            DriverSession.closeSession()
-        } catch (e: Exception) {
-            return broke(Localization.get("CloseAppAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        DriverSession.closeSession()
         return pass()
-    }
-
-    override fun getParameters(): HashMap<String, String> {
-        return HashMap()
     }
 }
 
 /**
- * Closes the mobile app and ends the driver sessionvnc
+ * Closes the mobile app and ends the driver session
+ *
+ * @param function the block that configures the action before it runs
  */
 fun closeApp(function: (CloseAppAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = CloseAppAction()
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(CloseAppAction(), function)
 }

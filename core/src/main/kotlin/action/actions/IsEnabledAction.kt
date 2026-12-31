@@ -15,69 +15,47 @@
 
 package action.actions
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.runAction
 import config.Localization
 import driver.DriverSession
-import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 
-class IsEnabledAction(private val element: Element) : ActionReturn(), Action {
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
+class IsEnabledAction(element: Element) : ElementAction(element) {
 
     override fun getName(): String {
         return Localization.get("IsEnabledAction.DefaultName", element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            if (!DriverSession.getSession().isEnabled(elementLocator))
-                return fail(Localization.get("IsEnabledAction.ElementIsNotEnabled"))
-        } catch (e: Exception) {
-            return broke(Localization.get("IsEnabledAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        if (!DriverSession.getSession().isEnabled(locator))
+            return fail(Localization.get("IsEnabledAction.ElementIsNotEnabled"))
         return pass()
-    }
-
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
     }
 }
 
 /**
  * Checks if [element] is enabled
+ *
+ * @param element the element that is expected to be enabled
+ * @param function the block that configures the action before it runs
  */
 fun isEnabled(element: Element, function: (IsEnabledAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = IsEnabledAction(element)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(IsEnabledAction(element), function)
 }
 
 /**
- * Checks if element [elementName] is enabled
+ * Checks if the element of the current page that is named [elementName] is enabled.
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the element on the current page
+ * @param function the block that configures the action before it runs
  */
 @Deprecated("Use an Element class object instead of a string")
 fun isEnabled(elementName: String, function: (IsEnabledAction.() -> Unit)? = null): ActionData {

@@ -15,17 +15,18 @@
 
 package action.actions.web
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import storage.ValueStorage
 import utils.ResourceUtils
 
 
-class ExecuteJavaScriptAction() : ActionReturn(), Action {
+class ExecuteJavaScriptAction : BaseAction() {
     var script: String? = null
     var jsFile: String? = null
     private var jsFileParameters: HashMap<String, String> = HashMap()
@@ -34,33 +35,27 @@ class ExecuteJavaScriptAction() : ActionReturn(), Action {
         return Localization.get("ExecuteJavaScriptAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
-        try {
-            if (script == null && jsFile != null) script = ResourceUtils().getResourceByName("js/$jsFile")
-            if (script.isNullOrEmpty()) return broke(Localization.get("ExecuteJavaScriptAction.ScriptIsEmpty"))
+    override fun perform(): ActionResult {
+        if (script == null && jsFile != null) script = ResourceUtils().getResourceByName("js/$jsFile")
+        if (script.isNullOrEmpty()) return broke(Localization.get("ExecuteJavaScriptAction.ScriptIsEmpty"))
 
-            if (!jsFile.isNullOrEmpty()) {
-                jsFileParameters.forEach {
-                    script = script!!.replace("{${it.key}}", it.value)
-                }
-            } else {
-                script = ValueStorage.replace(script!!)
+        if (!jsFile.isNullOrEmpty()) {
+            jsFileParameters.forEach {
+                script = script!!.replace("{${it.key}}", it.value)
             }
-
-            DriverSession.getSession().executeJavaScript(script!!)
-        } catch (e: Exception) {
-            return broke(Localization.get("ExecuteJavaScriptAction.GeneralError", e.message), e.stackTraceToString())
+        } else {
+            script = ValueStorage.replace(script!!)
         }
+
+        DriverSession.getSession().executeJavaScript(script!!)
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["script"] = script.toString()
-        jsFileParameters.forEach {
-            parameters[it.key] = it.value
-        }
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        val fileParameters = jsFileParameters.entries.associate { it.key to it.value }
+        return parameters {
+            "script" to script
+        } + fileParameters
     }
 
     /**
@@ -73,14 +68,12 @@ class ExecuteJavaScriptAction() : ActionReturn(), Action {
 
 /**
  * Executes JavaScript
+ *
+ * The script is taken from [ExecuteJavaScriptAction.script] or from the file of the `js` directory
+ * of the resources; the parameters of the file replace the `{param}` placeholders of the script.
+ *
+ * @param function the block that configures the action before it runs
  */
 fun executeJavaScript(function: (ExecuteJavaScriptAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = ExecuteJavaScriptAction()
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(ExecuteJavaScriptAction(), function)
 }

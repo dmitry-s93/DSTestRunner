@@ -15,68 +15,46 @@
 
 package action.actions.web
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.ElementAction
 import action.helper.ActionHelper
+import action.runAction
 import config.Localization
 import driver.DriverSession
-import storage.ValueStorage
-import test.element.Locator
 import test.page.Element
 
-class HoverOverElementAction(private val element: Element) : ActionReturn(), Action {
-    private var elementLocator: Locator = Locator(element.locator.value, element.locator.type)
-    private val locatorArguments = ArrayList<String>()
+class HoverOverElementAction(element: Element) : ElementAction(element) {
 
     override fun getName(): String {
         return Localization.get("HoverOverElementAction.DefaultName", element.displayName)
     }
 
-    override fun execute(): ActionResult {
-        try {
-            elementLocator = element.locator.withReplaceArgs(*locatorArguments.toArray())
-            if (elementLocator.value.isEmpty())
-                return broke(Localization.get("General.ElementLocatorNotSpecified"))
-            DriverSession.getSession().hoverOverElement(elementLocator)
-        } catch (e: Exception) {
-            return broke(Localization.get("HoverOverElementAction.GeneralError", e.message), e.stackTraceToString())
-        }
+    override fun perform(): ActionResult {
+        val locator = resolveLocator() ?: return brokeEmptyLocator()
+        DriverSession.getSession().hoverOverElement(locator)
         return pass()
     }
-
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["elementName"] = element.displayName
-        parameters["elementLocator"] = elementLocator.value
-        return parameters
-    }
-
-    /**
-     * Substitutes the argument into the element locator
-     */
-    fun locatorArgument(value: String) {
-        locatorArguments.add(ValueStorage.replace(value))
-    }
 }
 
 /**
  * Moves the cursor over an element
+ *
+ * @param element the element to move the cursor over
+ * @param function the block that configures the action before it runs
  */
 fun hoverOverElement(element: Element, function: (HoverOverElementAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = HoverOverElementAction(element)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(HoverOverElementAction(element), function)
 }
 
 /**
- * Moves the cursor over an element
+ * Moves the cursor over the element of the current page that is named [elementName].
+ *
+ * The element is taken from the current page, so the step is broken when the page or the element
+ * is not set.
+ *
+ * @param elementName the name of the element on the current page
+ * @param function the block that configures the action before it runs
  */
 @Deprecated("Use an Element class object instead of a string")
 fun hoverOverElement(elementName: String, function: (HoverOverElementAction.() -> Unit)? = null): ActionData {

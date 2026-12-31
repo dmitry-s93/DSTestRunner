@@ -30,6 +30,7 @@ import reporter.allure.allure as allureReport
 import test.error.TestFailedError
 import utils.ImageComparisonSettings
 import utils.ScreenshotVerifier
+import utils.toStepParameters
 import utils.StepScreenshotData
 
 /**
@@ -197,7 +198,9 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
         if (stepName.isEmpty())
             stepName = actionData.actionName
         var stepResult = actionData.actionResult
-        val stepParams = actionData.actionParameters
+        // The parameters of the action keep their types until the report, so the step converts them
+        // to the strings of the event in one place.
+        val stepParams = toStepParameters(actionData.actionParameters)
         val screenshot = actionData.screenshot
         val startTime = actionData.startTime
         var stopTime = actionData.stopTime

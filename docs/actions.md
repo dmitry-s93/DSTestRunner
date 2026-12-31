@@ -372,6 +372,65 @@ change the behaviour of an action. A parameter that is not set keeps its default
 | `activateApp`, `terminateApp`, `removeApp`, `isAppInstalled` | `bundleId` | `appium:appPackage` (Android) or `appium:bundleId` (iOS) | Identifier of the application |
 | `acceptAlert`, `dismissAlert` | `buttonLabel` | — | Label of the button to press, iOS only |
 
+### Step parameters
+
+An action reports the parameters of its step. The values keep their own types and are converted to the
+strings of the report in one place, before the step is reported: a string is written as it is, a number and
+a boolean by `toString`, an enumeration constant by its name, a collection as a JSON array and a structure
+as a JSON object. A value that is `null` and an empty collection are not written at all, so the report has
+no key whose value is empty.
+
+| Key | Type of the value | Actions | Description |
+|-----|-------------------|---------|-------------|
+| `elementName` | string | element actions, `setValueToStorage` | Display name of the element; `setValueToStorage` writes it only when the element is set |
+| `elementLocator` | string | element actions, `setValueToStorage` | Locator of the element with the arguments of the locator substituted; `setValueToStorage` writes it only when the element is set and the locator is resolved |
+| `elementValue` | string | `checkElementValue` | Value of the element that was read |
+| `expectedValue` | string | `checkElementValue` | Expected value; written when it differs from the value of the element |
+| `waitForExpectedValue` | boolean | `checkElementValue` | Written always, `false` included |
+| `regexMode` | boolean | `checkElementValue` | Written only when the mode is on |
+| `maxSize` | number | `checkInputField` | Maximum length of the field |
+| `pattern` | string | `checkInputField` | Pattern of the value of the field |
+| `allowedCharsPattern` | string | `checkInputField` | Characters allowed in the field; written when the default class `.` is not used |
+| `doNotCheckAllowedChars` | boolean | `checkInputField` | Written only when the check is off |
+| `waitAtMostMillis` | number | `isExist`, `isNotExist` | Time to wait for the element |
+| `value` | string | `setFieldValue`, `setSelectValue`, `setValueToStorage` | Value that is entered or saved |
+| `sequenceMode` | boolean | `setFieldValue` | Written always, `false` included |
+| `file` | string | `uploadFile` | Path to the file to upload |
+| `direction` | enumeration name | `swipeElement` | `UP`, `DOWN`, `LEFT` or `RIGHT` |
+| `name` | string | `setValueToStorage` | Name of the variable of the test storage |
+| `attributeName` | string | `setValueToStorage` | Name of the attribute of the element |
+| `millis` | number | `waitTime` | Time to wait in milliseconds |
+| `pageName` | string | `checkLoadPage`, `openBrowser`, `setPage`, `closeWindow`, `switchToWindow` | Name of the page |
+| `pageUrl` | string | the same actions | URL of the page |
+| `pageIdentifier` | string | `checkLoadPage` | Locator of the identifier of the page; not written when the page has no identifier |
+| `ignoredElements` | JSON array of strings | `checkLoadPage` | Locators of the elements ignored in the screenshot |
+| `ignoredRectangles` | JSON array of objects | `checkLoadPage` | Rectangles ignored in the screenshot, each with the fields `x`, `y`, `width` and `height` |
+| `screenshotAreas` | JSON array of strings | `checkLoadPage` | Locators of the areas of the screenshot |
+| `database` | string | `executeSql` | Name of the database from the configuration |
+| `sql` | string | `executeSql` | SQL query that was executed |
+| `result` | string | `executeSql` | Result of the query |
+| `updateCount` | number | `executeSql` | Number of the rows that the query changed; not written for `-1` |
+| `script` | string | `executeJavaScript` | JavaScript script that was executed |
+| `url` | string | `getUrlValue` | Current URL of the browser |
+| `alias` | string | `getUrlValue` | Name of the variable of the test storage |
+| `latitude`, `longitude` | number | `setLocation` | Location to set |
+| `expectedLatitude`, `expectedLongitude` | number | `checkLocation` | Expected location |
+| `currentLatitude`, `currentLongitude` | number | `checkLocation` | Location of the device |
+| `distanceBetweenPoints` | number | `checkLocation` | Distance between the current and the expected location in meters |
+| `maxDistanceInMeters` | number | `checkLocation` | Allowed distance in meters |
+| `text` | string | `checkAlertText` | Expected text of the alert |
+| `alertText` | string | `checkAlertText` | Text of the alert that was read |
+| `buttonLabel` | string | `acceptAlert`, `dismissAlert` | Label of the button to press |
+| `appPath` | string | `installApp` | Path to the application |
+| `bundleId` | string | `activateApp`, `terminateApp`, `removeApp`, `isAppInstalled` | Identifier of the application |
+| `networkSpeed` | enumeration name | `setNetworkSpeed` | Constant of `NetworkSpeed` |
+| `user` | string | `importUser` | Name of the user from the configuration |
+
+`importUser` also writes every field of the user under the name of the field with the prefix of the action,
+`"${prefix}_${fieldName}"`, and `executeSql` and `executeJavaScript` write the parameters of the file under
+the keys that the user sets in `sqlFileParameter` and `jsFileParameter`. The keys that the user sets are not
+renamed.
+
 ## Limitations and notes
 
 - a call of an action that the active driver does not implement ends the test with `NotImplementedError`:

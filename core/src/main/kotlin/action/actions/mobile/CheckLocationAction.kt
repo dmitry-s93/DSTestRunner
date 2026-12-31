@@ -15,10 +15,11 @@
 
 package action.actions.mobile
 
-import action.Action
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
+import action.BaseAction
+import action.parameters
+import action.runAction
 import config.Localization
 import driver.DriverSession
 import org.awaitility.Awaitility
@@ -26,7 +27,7 @@ import org.awaitility.core.ConditionTimeoutException
 import java.time.Duration
 import kotlin.math.*
 
-class CheckLocationAction(private val latitude: Double, private val longitude: Double) : ActionReturn(), Action {
+class CheckLocationAction(private val latitude: Double, private val longitude: Double) : BaseAction() {
     private var currentLatitude: Double = 0.0
     private var currentLongitude: Double = 0.0
     private var distance : Double = 0.0
@@ -37,39 +38,35 @@ class CheckLocationAction(private val latitude: Double, private val longitude: D
         return Localization.get("CheckLocationAction.DefaultName")
     }
 
-    override fun execute(): ActionResult {
+    override fun perform(): ActionResult {
         try {
-            try {
-                val driverSession = DriverSession.getSession()
-                Awaitility.await()
-                    .atLeast(Duration.ofMillis(0))
-                    .pollDelay(Duration.ofMillis(100))
-                    .atMost(Duration.ofMillis(10000))
-                    .until {
-                        val currentLocation = driverSession.getLocation()
-                        currentLatitude = currentLocation.latitude
-                        currentLongitude = currentLocation.longitude
-                        distance = calculateDistance(currentLatitude, currentLongitude, latitude, longitude) * 1000
-                        distance <= maxDistanceInMeters
-                    }
-            } catch (_: ConditionTimeoutException) {
-                return fail(Localization.get("CheckLocationAction.LocationIsNotAsExpected", distance))
-            }
-        } catch (e: Exception) {
-            return broke(Localization.get("CheckLocationAction.GeneralError", e.message), e.stackTraceToString())
+            val driverSession = DriverSession.getSession()
+            Awaitility.await()
+                .atLeast(Duration.ofMillis(0))
+                .pollDelay(Duration.ofMillis(100))
+                .atMost(Duration.ofMillis(10000))
+                .until {
+                    val currentLocation = driverSession.getLocation()
+                    currentLatitude = currentLocation.latitude
+                    currentLongitude = currentLocation.longitude
+                    distance = calculateDistance(currentLatitude, currentLongitude, latitude, longitude) * 1000
+                    distance <= maxDistanceInMeters
+                }
+        } catch (_: ConditionTimeoutException) {
+            return fail(Localization.get("CheckLocationAction.LocationIsNotAsExpected", distance))
         }
         return pass()
     }
 
-    override fun getParameters(): HashMap<String, String> {
-        val parameters = HashMap<String, String>()
-        parameters["expectedLatitude"] = latitude.toString()
-        parameters["expectedLongitude"] = longitude.toString()
-        parameters["currentLatitude"] = currentLatitude.toString()
-        parameters["currentLongitude"] = currentLongitude.toString()
-        parameters["distanceBetweenPoints"] = distance.toString()
-        parameters["maxDistanceInMeters"] = maxDistanceInMeters.toString()
-        return parameters
+    override fun getParameters(): Map<String, Any> {
+        return parameters {
+            "expectedLatitude" to latitude
+            "expectedLongitude" to longitude
+            "currentLatitude" to currentLatitude
+            "currentLongitude" to currentLongitude
+            "distanceBetweenPoints" to distance
+            "maxDistanceInMeters" to maxDistanceInMeters
+        }
     }
 
     /**
@@ -87,14 +84,14 @@ class CheckLocationAction(private val latitude: Double, private val longitude: D
 
 /**
  * Checks the current location of the mobile device ([latitude] and [longitude])
+ *
+ * The location of the device is requested up to 10 seconds until it is within
+ * `maxDistanceInMeters` of the expected point.
+ *
+ * @param latitude the expected latitude of the device
+ * @param longitude the expected longitude of the device
+ * @param function the block that configures the action before it runs
  */
 fun checkLocation(latitude: Double, longitude: Double, function: (CheckLocationAction.() -> Unit)? = null): ActionData {
-    val startTime = System.currentTimeMillis()
-    val action = CheckLocationAction(latitude, longitude)
-    function?.invoke(action)
-    val result = action.execute()
-    val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
-    val stopTime = System.currentTimeMillis()
-    return ActionData(result, parameters, name, startTime, stopTime)
+    return runAction(CheckLocationAction(latitude, longitude), function)
 }
