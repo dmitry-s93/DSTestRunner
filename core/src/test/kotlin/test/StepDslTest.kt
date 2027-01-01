@@ -16,8 +16,6 @@
 package test
 
 import action.ActionStatus
-import logger.LogLevel
-import logger.Logger
 import reporter.allure.AllureReporter
 import storage.ValueStorage
 import kotlin.reflect.KFunction
@@ -32,18 +30,14 @@ import kotlin.test.assertTrue
 
 /**
  * Checks the DSL of the steps: the optionality passed to `step(...)`, the nested steps called in
- * the body of a composite step without the `steps` block, the deprecated `optional()` in its two
- * allowed positions and the warning of its forbidden positions.
+ * the body of a composite step, the receiver of the lambdas and the restrictions of the scopes.
  */
-@Suppress("DEPRECATION")
 class StepDslTest {
-    private val level: LogLevel = Logger.level
 
     @AfterTest
     fun restoreState() {
         Thread.interrupted()
         ValueStorage.clear()
-        Logger.level = level
     }
 
     // --- Optionality by the parameter of step(...) ---
@@ -149,7 +143,7 @@ class StepDslTest {
         assertEquals(ActionStatus.BROKEN, reporter.step("TEST_OPTIONAL_STATUS.02")?.status)
     }
 
-    // --- Nested steps without the steps block ---
+    // --- Nested steps in the body of a composite step ---
 
     @Test
     fun nestedStepsInTheBodyOfACompositeStepStopTheRestOfTheStep() {
@@ -227,252 +221,6 @@ class StepDslTest {
             reporter.paths()
         )
         assertEquals(ActionStatus.PASSED, reporter.step("TEST_NO_STEPS_PATH.01")?.status)
-    }
-
-    // --- Deprecated optional() in its allowed positions ---
-
-    @Test
-    fun legacyOptionalInTheBodyOfACompositeStepAppliesToThatStep() {
-        val reporter = withReporter {
-            testBuilder("TEST_LEGACY_BODY") {
-                step("01", "Optional block") {
-                    optional()
-                    step("01", actionData(ActionStatus.FAILED, "Failing child"))
-                }
-                step("02", passed("After the optional block"))
-            }
-            RecordingReporter.forTest("TEST_LEGACY_BODY")
-        }
-
-        assertEquals(
-            listOf("TEST_LEGACY_BODY.01.01", "TEST_LEGACY_BODY.01", "TEST_LEGACY_BODY.02"),
-            reporter.paths()
-        )
-        assertEquals(ActionStatus.FAILED, reporter.step("TEST_LEGACY_BODY.01")?.status)
-        assertEquals(ActionStatus.PASSED, reporter.step("TEST_LEGACY_BODY.02")?.status)
-    }
-
-    @Test
-    fun legacyOptionalInTheBlockOfAnActionAppliesToTheAtomicStep() {
-        val reporter = withReporter {
-            testBuilder("TEST_LEGACY_ACTION") {
-                step("01", testAction(ActionStatus.FAILED, "Optional failing") { optional() })
-                step("02", passed("After the optional step"))
-            }
-            RecordingReporter.forTest("TEST_LEGACY_ACTION")
-        }
-
-        assertEquals(listOf("TEST_LEGACY_ACTION.01", "TEST_LEGACY_ACTION.02"), reporter.paths())
-        assertEquals(ActionStatus.FAILED, reporter.step("TEST_LEGACY_ACTION.01")?.status)
-        assertEquals(ActionStatus.PASSED, reporter.step("TEST_LEGACY_ACTION.02")?.status)
-    }
-
-    @Test
-    fun legacyOptionalAppliesToTheCurrentCompositeStepOnly() {
-        val reporter = withReporter {
-            testBuilder("TEST_LEGACY_NEIGHBOUR") {
-                step("01", "Optional block") {
-                    optional()
-                    step("01", passed("Passing child"))
-                }
-                step("02", "Required block") {
-                    step("01", actionData(ActionStatus.FAILED, "Failing child"))
-                }
-                step("03", passed("Skipped step"))
-            }
-            RecordingReporter.forTest("TEST_LEGACY_NEIGHBOUR")
-        }
-
-        assertEquals(
-            listOf("TEST_LEGACY_NEIGHBOUR.01.01", "TEST_LEGACY_NEIGHBOUR.01", "TEST_LEGACY_NEIGHBOUR.02.01", "TEST_LEGACY_NEIGHBOUR.02"),
-            reporter.paths()
-        )
-        assertEquals(ActionStatus.PASSED, reporter.step("TEST_LEGACY_NEIGHBOUR.01")?.status)
-        assertEquals(ActionStatus.FAILED, reporter.step("TEST_LEGACY_NEIGHBOUR.02")?.status)
-        assertNull(reporter.step("TEST_LEGACY_NEIGHBOUR.03"))
-    }
-
-    @Test
-    fun repeatedLegacyOptionalGivesTheSameResultAsASingleCall() {
-        val reporter = withReporter {
-            testBuilder("TEST_LEGACY_REPEAT") {
-                step("01", "Optional block") {
-                    optional()
-                    optional()
-                    step("01", actionData(ActionStatus.FAILED, "Failing child"))
-                }
-                step("02", passed("After the optional block"))
-            }
-            RecordingReporter.forTest("TEST_LEGACY_REPEAT")
-        }
-
-        assertEquals(
-            listOf("TEST_LEGACY_REPEAT.01.01", "TEST_LEGACY_REPEAT.01", "TEST_LEGACY_REPEAT.02"),
-            reporter.paths()
-        )
-        assertEquals(ActionStatus.FAILED, reporter.step("TEST_LEGACY_REPEAT.01")?.status)
-    }
-
-    // --- Deprecated optional() in its forbidden positions ---
-
-    @Test
-    fun legacyOptionalOutsideAStepDoesNotMakeTheNextStepOptional() {
-        lateinit var reporter: RecordingReporter
-        val output = captureOutput {
-            reporter = withReporter {
-                testBuilder("TEST_LEGACY_OUTSIDE") {
-                    optional()
-                    step("01", actionData(ActionStatus.FAILED, "Required failing"))
-                    step("02", passed("Skipped step"))
-                }
-                RecordingReporter.forTest("TEST_LEGACY_OUTSIDE")
-            }
-        }
-
-        assertEquals(listOf("TEST_LEGACY_OUTSIDE.01"), reporter.paths())
-        assertEquals(ActionStatus.FAILED, reporter.step("TEST_LEGACY_OUTSIDE.01")?.status)
-        assertNull(reporter.step("TEST_LEGACY_OUTSIDE.02"))
-        assertTrue(
-            output.contains("WARN") && output.contains("optional()"),
-            "The ignored call must write a warning: $output"
-        )
-    }
-
-    @Test
-    fun legacyOptionalInTheStepsBlockDoesNotMakeTheNextStepOptional() {
-        lateinit var reporter: RecordingReporter
-        val output = captureOutput {
-            reporter = withReporter {
-                testBuilder("TEST_LEGACY_IN_STEPS") {
-                    steps {
-                        optional()
-                        step("01", actionData(ActionStatus.FAILED, "Required failing"))
-                        step("02", passed("Skipped step"))
-                    }
-                }
-                RecordingReporter.forTest("TEST_LEGACY_IN_STEPS")
-            }
-        }
-
-        assertEquals(listOf("TEST_LEGACY_IN_STEPS.01"), reporter.paths())
-        assertTrue(
-            output.contains("WARN") && output.contains("optional()"),
-            "The ignored call must write a warning: $output"
-        )
-    }
-
-    @Test
-    fun legacyOptionalInsideIfDoesNotMakeTheNextStepOptional() {
-        lateinit var reporter: RecordingReporter
-        val output = captureOutput {
-            reporter = withReporter {
-                testBuilder("TEST_LEGACY_IN_IF") {
-                    if (true) {
-                        optional()
-                    }
-                    step("01", actionData(ActionStatus.FAILED, "Required failing"))
-                    step("02", passed("Skipped step"))
-                }
-                RecordingReporter.forTest("TEST_LEGACY_IN_IF")
-            }
-        }
-
-        assertEquals(listOf("TEST_LEGACY_IN_IF.01"), reporter.paths())
-        assertTrue(
-            output.contains("WARN") && output.contains("optional()"),
-            "The ignored call must write a warning: $output"
-        )
-    }
-
-    @Test
-    fun legacyOptionalBeforeTheStepInsideTheHelperDoesNotMakeTheStepOptional() {
-        lateinit var reporter: RecordingReporter
-        val output = captureOutput {
-            reporter = withReporter {
-                testBuilder("TEST_LEGACY_HELPER") {
-                    optionalBeforeStep(this, "01")
-                    step("02", passed("Skipped step"))
-                }
-                RecordingReporter.forTest("TEST_LEGACY_HELPER")
-            }
-        }
-
-        assertEquals(listOf("TEST_LEGACY_HELPER.01"), reporter.paths())
-        assertEquals(ActionStatus.FAILED, reporter.step("TEST_LEGACY_HELPER.01")?.status)
-        assertNull(reporter.step("TEST_LEGACY_HELPER.02"))
-        assertTrue(
-            output.contains("WARN") && output.contains("optional()"),
-            "The ignored call must write a warning: $output"
-        )
-    }
-
-    @Test
-    fun legacyOptionalAfterANestedStepWritesAWarningAndDoesNotApply() {
-        lateinit var reporter: RecordingReporter
-        val output = captureOutput {
-            reporter = withReporter {
-                testBuilder("TEST_LEGACY_AFTER_CHILD") {
-                    step("01", "Block") {
-                        step("01", passed("Passing child"))
-                        optional()
-                        step("02", actionData(ActionStatus.FAILED, "Failing child"))
-                        step("03", passed("Skipped child"))
-                    }
-                    step("02", passed("Skipped step of the test"))
-                }
-                RecordingReporter.forTest("TEST_LEGACY_AFTER_CHILD")
-            }
-        }
-
-        assertEquals(
-            listOf("TEST_LEGACY_AFTER_CHILD.01.01", "TEST_LEGACY_AFTER_CHILD.01.02", "TEST_LEGACY_AFTER_CHILD.01"),
-            reporter.paths()
-        )
-        assertEquals(ActionStatus.FAILED, reporter.step("TEST_LEGACY_AFTER_CHILD.01")?.status)
-        assertNull(reporter.step("TEST_LEGACY_AFTER_CHILD.01.03"))
-        assertNull(reporter.step("TEST_LEGACY_AFTER_CHILD.02"))
-        assertTrue(
-            output.contains("WARN") && output.contains("TEST_LEGACY_AFTER_CHILD.01"),
-            "The warning must name the path of the step: $output"
-        )
-    }
-
-    @Test
-    fun legacyOptionalAfterANestedStepDoesNotThrow() {
-        val reporter = withReporter {
-            testBuilder("TEST_LEGACY_NO_THROW") {
-                step("01", "Block") {
-                    step("01", passed("Passing child"))
-                    optional()
-                }
-            }
-            RecordingReporter.forTest("TEST_LEGACY_NO_THROW")
-        }
-
-        assertEquals(ActionStatus.PASSED, reporter.step("TEST_LEGACY_NO_THROW.01")?.status)
-    }
-
-    @Test
-    fun legacyOptionalInTheBlockOfAHookWritesAWarningAndDoesNotApply() {
-        lateinit var reporter: RecordingReporter
-        val output = captureOutput {
-            reporter = withReporter {
-                testBuilder("TEST_LEGACY_HOOK") {
-                    before {
-                        optional()
-                        step("01_before", passed("Passing step of before"))
-                    }
-                    step("01", passed("Step of the test"))
-                }
-                RecordingReporter.forTest("TEST_LEGACY_HOOK")
-            }
-        }
-
-        assertEquals(listOf("TEST_LEGACY_HOOK.01"), reporter.paths())
-        assertTrue(
-            output.contains("WARN") && output.contains("optional()"),
-            "The ignored call must write a warning: $output"
-        )
     }
 
     // --- The receiver of the lambdas ---
@@ -579,30 +327,6 @@ class StepDslTest {
     }
 
     @Test
-    fun stepsAndOptionalAreDeprecatedWithAReplacement() {
-        val steps = assertNotNull(
-            StepScope::class.declaredFunctions.firstOrNull { it.name == "steps" },
-            "The steps block must be declared by the scope"
-        )
-        val stepsAnnotation = assertNotNull(steps.findAnnotation<Deprecated>())
-        assertTrue(stepsAnnotation.message.isNotBlank(), "The message of steps must not be empty")
-        assertEquals("run function()", stepsAnnotation.replaceWith?.expression, "The replacement of steps")
-        assertEquals(DeprecationLevel.WARNING, stepsAnnotation.level, "The steps block must still compile")
-
-        val optional = assertNotNull(
-            StepScope::class.declaredFunctions.firstOrNull { it.name == "optional" },
-            "The optional call must be declared by the scope"
-        )
-        val optionalAnnotation = assertNotNull(optional.findAnnotation<Deprecated>())
-        assertTrue(
-            optionalAnnotation.message.contains("optional"),
-            "The message of optional must name the parameter: ${optionalAnnotation.message}"
-        )
-        assertEquals("", optionalAnnotation.replaceWith?.expression, "The replacement of optional")
-        assertEquals(DeprecationLevel.WARNING, optionalAnnotation.level, "The optional call must still compile")
-    }
-
-    @Test
     fun membersOfTheTestAreReachableInsideTheLambdas() {
         val reporter = withReporter {
             MembersTestBuilder()
@@ -625,13 +349,6 @@ private fun assertForbidden(functions: Collection<KFunction<*>>, name: String) {
     )
     assertEquals(DeprecationLevel.ERROR, annotation.level, "$name must not compile in the narrow scope")
     assertTrue(annotation.message.isNotBlank(), "The message of $name must not be empty")
-}
-
-/** Calls the deprecated `optional()` before the step of the test, as a defective helper does. */
-@Suppress("DEPRECATION")
-private fun optionalBeforeStep(test: TestBuilder, id: String) {
-    test.optional()
-    test.step(id, actionData(ActionStatus.FAILED, "Required failing"))
 }
 
 /** A helper with the `parent: Any` parameter that the tests of the modules use. */

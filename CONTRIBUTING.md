@@ -98,8 +98,8 @@ The rules of the layers:
 
 1. Create the class of the action in the package of its platform: `action.actions`, `action.actions.web` or
    `action.actions.mobile`. The class extends `ElementAction` when it works with an element of the page, or
-   `BaseAction` otherwise; both are the heirs of `ActionReturn`, so the block of the action can set the name
-   of the step and the action returns the results through `pass()`, `fail(...)` and `broke(...)`:
+   `BaseAction` otherwise; both are the heirs of `ActionReturn`, and the action returns the results
+   through `pass()`, `fail(...)` and `broke(...)`:
 
    ```kotlin
    class MyAction(element: Element) : ElementAction(element) {

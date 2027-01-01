@@ -17,12 +17,10 @@ package test
 
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
 import action.ActionStatus
 import action.ImageComparisonData
 import config.ComparisonSettingsProvider
 import config.Localization
-import logger.Logger
 import logger.TestLogger
 import reporter.ReportEmitter
 import reporter.allure.AllureReporter
@@ -53,42 +51,12 @@ import utils.StepScreenshotData
  * not caught and abort the test. The code of a test that runs outside the steps, including the code
  * of the blocks of the test itself, is not guarded either.
  */
-open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookScope {
+open class TestBuilder(id: String, name: String) : StepScope, HookScope {
     private val testId: String
     private val testName: String
 
     /** The contexts of the levels of nesting; the context of the test is the first one. */
     private val stepContexts: ArrayDeque<StepContext> = ArrayDeque()
-
-    /** The contexts of the levels whose deprecated `steps` block is running now. */
-    private val stepsBlockContexts: ArrayDeque<StepContext> = ArrayDeque()
-
-    /** The contexts of the levels whose hook block is running now. */
-    private val hookContexts: ArrayDeque<StepContext> = ArrayDeque()
-
-    /** The contexts of the levels that already started a step, the deprecated `optional()` is late. */
-    private val startedStepContexts: MutableSet<StepContext> = HashSet()
-
-    /**
-     * Whether the block of the action of the atomic step that is being built made that step
-     * optional: the block runs before the step itself, so the flag is consumed by the step.
-     */
-    private var actionOptional: Boolean = false
-
-    /**
-     * The name of the step as it is written in the block of an action.
-     *
-     * The property is the channel through which the assignment `name = "…"` of the block of an
-     * action reaches the action itself: the value is kept in [ActionReturn.customName] of the
-     * action, so the name belongs to the action and not to the test. An action that fails before
-     * the data of the step is built carries its own name with it and does not hand it to the next
-     * step. An empty value means that the step keeps the default name of the action.
-     */
-    var ActionReturn.name: String
-        get() = customName
-        set(value) {
-            customName = value
-        }
 
     init {
         testId = id
@@ -100,22 +68,6 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
     @Suppress("OVERRIDE_DEPRECATION")
     override fun before(function: HookScope.() -> Unit) {
         runHook(StepHook.BEFORE) { function(this) }
-    }
-
-    @Deprecated(
-        "The steps of a composite step are called in its body: the steps block is not needed",
-        ReplaceWith("run function()")
-    )
-    override fun steps(function: StepsScope.() -> Unit) {
-        val context = currentContext
-        if (context.failedBlock)
-            return
-        stepsBlockContexts.addLast(context)
-        try {
-            executeSteps { function(this) }
-        } finally {
-            stepsBlockContexts.removeLast()
-        }
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
@@ -138,11 +90,9 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
         val context = currentContext
         val previousHook = context.hook
         context.hook = hook
-        hookContexts.addLast(context)
         try {
             executeSteps(function)
         } finally {
-            hookContexts.removeLast()
             context.hook = previousHook
         }
     }
@@ -152,7 +102,7 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
      * required step is handed to the block and stops the rest of the block.
      *
      * An error of the code of the block itself makes the level broken and skips the blocks that
-     * follow, so a composite step with a broken `before` does not run its `steps`; the block
+     * follow, so a composite step with a broken `before` does not run its body; the block
      * `after` of the same level still runs. The code of the blocks of the test itself is the code
      * of the test outside a step, so its errors are thrown to the caller.
      */
@@ -187,13 +137,8 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
      */
     override fun step(id: String, actionData: ActionData, name: String, optional: Boolean) {
         val context = currentContext
-        // The block of the action runs before the step, so the flag it sets belongs to this step
-        // only and is consumed here, even when the step is not executed.
-        val optionalByAction = actionOptional
-        actionOptional = false
         if (isScenarioFinished(context))
             return
-        startedStepContexts.add(context)
         var stepName = name
         if (stepName.isEmpty())
             stepName = actionData.actionName
@@ -213,7 +158,7 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
         var imageComparisonData: ImageComparisonData? = null
         // The step is required unless the caller made it optional: the comparison of the
         // screenshots does not stop the test either.
-        var stepRequired = !optional && !optionalByAction
+        var stepRequired = !optional
         try {
             if (startReported && screenshot != null && stepResult.getStatus() == ActionStatus.PASSED) {
                 // The failure of the comparison of the screenshots does not stop the test, so the
@@ -259,8 +204,6 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
         val parent = currentContext
         if (isScenarioFinished(parent))
             return
-        startedStepContexts.add(parent)
-        actionOptional = false
         val context = StepContext(path = "${parent.path}.$id", hook = parent.hook)
         // The optionality belongs to the step itself: the level of the step is its own, so the
         // optionality of the parent level is not touched.
@@ -289,7 +232,6 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
                 if (criticalError == null)
                     closeCompositeStep(parent, context, id, name, startTime, startReported)
             } finally {
-                startedStepContexts.remove(context)
                 popContext()
             }
         }
@@ -386,49 +328,6 @@ open class TestBuilder(id: String, name: String) : StepScope, StepsScope, HookSc
 
     private fun popContext() {
         stepContexts.removeLast()
-    }
-
-    /**
-     * Makes the composite step whose body is running optional.
-     *
-     * The call is the deprecated `optional()` of the body of a composite step: it applies to the
-     * step of the current level only when the call is made directly in the body of the step
-     * before its nested steps. A call made outside the body of a step, in a block of the level or
-     * after a nested step has been started is not applied and writes a warning to the log with the
-     * path of the level.
-     */
-    @Deprecated(
-        "Pass optional = true to step(...) instead of calling optional()",
-        ReplaceWith("")
-    )
-    override fun optional() {
-        val context = currentContext
-        val inCompositeStep = context !== rootContext
-        val inBlock = stepsBlockContexts.any { it === context } || hookContexts.any { it === context }
-        if (!inCompositeStep || inBlock || startedStepContexts.contains(context)) {
-            Logger.warning(
-                "The call of optional() is ignored: the step is made optional by the parameter " +
-                    "optional = true of step(...) or by optional() in the body of the step before " +
-                    "its nested steps, path ${context.path}",
-                "TestBuilder"
-            )
-            return
-        }
-        context.required = false
-    }
-
-    /**
-     * Makes the atomic step that the action builds optional.
-     *
-     * The call is the deprecated `optional()` of the block of an action: the flag is kept until
-     * the step of the action consumes it.
-     */
-    @Deprecated(
-        "Pass optional = true to step(...) instead of calling optional()",
-        ReplaceWith("")
-    )
-    fun ActionReturn.optional() {
-        actionOptional = true
     }
 
     @Deprecated(

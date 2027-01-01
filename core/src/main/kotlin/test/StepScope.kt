@@ -23,8 +23,8 @@ import reporter.allure.AllureReporter
  *
  * The scope is an interface that [TestBuilder] implements, so the receiver of the lambda is the
  * test itself: `this` inside the lambda is the instance of the test, it can be cast to
- * [TestBuilder] and it can be passed to the helpers as `parent: Any`. The narrower scopes
- * [StepsScope] and [HookScope] declare the blocks that are not allowed there as deprecated with
+ * [TestBuilder] and it can be passed to the helpers as `parent: Any`. The narrower scope
+ * [HookScope] declares the blocks that are not allowed there as deprecated with
  * [DeprecationLevel.ERROR], so a forbidden combination of the blocks does not compile.
  */
 interface StepScope {
@@ -52,36 +52,11 @@ interface StepScope {
      */
     fun step(id: String, actionData: ActionData, name: String = "", optional: Boolean = false)
 
-    /**
-     * Runs a block of the steps of the current level.
-     *
-     * The block is deprecated: the steps of a composite step are called in its body without a
-     * wrapper.
-     */
-    @Deprecated(
-        "The steps of a composite step are called in its body: the steps block is not needed",
-        ReplaceWith("run function()")
-    )
-    fun steps(function: StepsScope.() -> Unit)
-
     /** Runs the preparation block of the current level. */
     fun before(function: HookScope.() -> Unit)
 
     /** Runs the completion block of the current level. */
     fun after(function: HookScope.() -> Unit)
-
-    /**
-     * Makes the current composite step optional.
-     *
-     * The call is deprecated: the optionality is passed to `step(...)` with `optional = true`. The
-     * call applies to the composite step only when it is made directly in the body of the step
-     * before the nested steps; any other call is ignored and writes a warning to the log.
-     */
-    @Deprecated(
-        "Pass optional = true to step(...) instead of calling optional()",
-        ReplaceWith("")
-    )
-    fun optional()
 
     /**
      * Sets the metadata of the report of the test.

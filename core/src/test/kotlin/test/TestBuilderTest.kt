@@ -48,15 +48,9 @@ class TestBuilderTest {
     fun nestedStepsKeepTheFullPath() {
         val reporter = withReporter {
             testBuilder("TEST") {
-                steps {
-                    step("01", "Level one") {
-                        steps {
-                            step("02", "Level two") {
-                                steps {
-                                    step("03", passed("Leaf"))
-                                }
-                            }
-                        }
+                step("01", "Level one") {
+                    step("02", "Level two") {
+                        step("03", passed("Leaf"))
                     }
                 }
             }
@@ -77,15 +71,11 @@ class TestBuilderTest {
     fun nestedStepDoesNotOverwriteTheRequiredFlagOfTheParent() {
         val reporter = withReporter {
             testBuilder("TEST_REQ") {
-                steps {
-                    step("01", "Block") {
-                        steps {
-                            step("01", testAction(ActionStatus.FAILED, "Optional failing") { optional() })
-                            step("02", passed("Required passing"))
-                            step("03", actionData(ActionStatus.FAILED, "Required failing"))
-                            step("04", passed("After the failing step"))
-                        }
-                    }
+                step("01", "Block") {
+                    step("01", testAction(ActionStatus.FAILED, "Optional failing"), optional = true)
+                    step("02", passed("Required passing"))
+                    step("03", actionData(ActionStatus.FAILED, "Required failing"))
+                    step("04", passed("After the failing step"))
                 }
             }
             RecordingReporter.forTest("TEST_REQ")
@@ -106,11 +96,9 @@ class TestBuilderTest {
     fun optionalityDoesNotSpreadToTheNeighbourStep() {
         val reporter = withReporter {
             testBuilder("TEST_NEIGHBOUR") {
-                steps {
-                    step("01", testAction(ActionStatus.FAILED, "Optional failing") { optional() })
-                    step("02", actionData(ActionStatus.FAILED, "Required failing"))
-                    step("03", passed("After the failing step"))
-                }
+                step("01", testAction(ActionStatus.FAILED, "Optional failing"), optional = true)
+                step("02", actionData(ActionStatus.FAILED, "Required failing"))
+                step("03", passed("After the failing step"))
             }
             RecordingReporter.forTest("TEST_NEIGHBOUR")
         }
@@ -124,23 +112,16 @@ class TestBuilderTest {
     fun failureOfAnOptionalCompositeStepDoesNotMakeTheNextStepOptional() {
         val reporter = withReporter {
             testBuilder("TEST_OPTIONAL_BLOCK") {
-                steps {
-                    step("01", "Optional block") {
-                        optional()
-                        steps {
-                            step("01", actionData(ActionStatus.FAILED, "Failing"))
-                        }
-                    }
-                    step("02", "Required block") {
-                        steps {
-                            step("01", actionData(ActionStatus.FAILED, "Failing"))
-                        }
-                        after {
-                            step("01_after", passed("Cleanup of the required block"))
-                        }
-                    }
-                    step("03", "After the failing block") { }
+                step("01", "Optional block", optional = true) {
+                    step("01", actionData(ActionStatus.FAILED, "Failing"))
                 }
+                step("02", "Required block") {
+                    step("01", actionData(ActionStatus.FAILED, "Failing"))
+                    after {
+                        step("01_after", passed("Cleanup of the required block"))
+                    }
+                }
+                step("03", "After the failing block") { }
             }
             RecordingReporter.forTest("TEST_OPTIONAL_BLOCK")
         }
@@ -170,14 +151,10 @@ class TestBuilderTest {
                         ready.countDown()
                         start.await()
                         testBuilder(testId) {
-                            steps {
-                                repeat(stepsPerThread) { index ->
-                                    step("%02d".format(index + 1), "Block $number-$index") {
-                                        steps {
-                                            step("01", testAction(ActionStatus.FAILED, "Optional") { optional() })
-                                            step("02", passed("Passing"))
-                                        }
-                                    }
+                            repeat(stepsPerThread) { index ->
+                                step("%02d".format(index + 1), "Block $number-$index") {
+                                    step("01", testAction(ActionStatus.FAILED, "Optional"), optional = true)
+                                    step("02", passed("Passing"))
                                 }
                             }
                         }
@@ -211,25 +188,18 @@ class TestBuilderTest {
     fun compositeStepAggregatesTheStatusOfItsSteps() {
         val reporter = withReporter {
             testBuilder("TEST_AGGREGATE") {
-                steps {
-                    step("01", "Passing block") {
-                        steps { step("01", passed("Passing")) }
-                    }
-                    step("02", "Failing block") {
-                        optional()
-                        steps { step("01", actionData(ActionStatus.FAILED, "Failing")) }
-                    }
-                    step("03", "Broken block") {
-                        optional()
-                        steps { step("01", actionData(ActionStatus.BROKEN, "Broken")) }
-                    }
-                    step("04", "Block with both") {
-                        optional()
-                        steps {
-                            step("01", testAction(ActionStatus.BROKEN, "Optional broken") { optional() })
-                            step("02", actionData(ActionStatus.FAILED, "Failing"))
-                        }
-                    }
+                step("01", "Passing block") {
+                    step("01", passed("Passing"))
+                }
+                step("02", "Failing block", optional = true) {
+                    step("01", actionData(ActionStatus.FAILED, "Failing"))
+                }
+                step("03", "Broken block", optional = true) {
+                    step("01", actionData(ActionStatus.BROKEN, "Broken"))
+                }
+                step("04", "Block with both", optional = true) {
+                    step("01", testAction(ActionStatus.BROKEN, "Optional broken"), optional = true)
+                    step("02", actionData(ActionStatus.FAILED, "Failing"))
                 }
             }
             RecordingReporter.forTest("TEST_AGGREGATE")
@@ -245,17 +215,13 @@ class TestBuilderTest {
     fun ownErrorOfACompositeStepIsAggregatedWithItsSteps() {
         val reporter = withReporter {
             testBuilder("TEST_OWN_ERROR") {
-                steps {
-                    step("01", "Block with a passing step and an error") {
-                        optional()
-                        steps { step("01", passed("Passing")) }
-                        throw IllegalStateException("error in the body of the step")
-                    }
-                    step("02", "Block with a failed step and an error") {
-                        optional()
-                        steps { step("01", actionData(ActionStatus.FAILED, "Failing")) }
-                        throw IllegalStateException("error in the body of the step")
-                    }
+                step("01", "Block with a passing step and an error", optional = true) {
+                    step("01", passed("Passing"))
+                    throw IllegalStateException("error in the body of the step")
+                }
+                step("02", "Block with a failed step and an error", optional = true) {
+                    step("01", actionData(ActionStatus.FAILED, "Failing"))
+                    throw IllegalStateException("error in the body of the step")
                 }
             }
             RecordingReporter.forTest("TEST_OWN_ERROR")
@@ -270,20 +236,14 @@ class TestBuilderTest {
     fun emptyCompositeStepIsPassedAndReported() {
         val reporter = withReporter {
             testBuilder("TEST_EMPTY") {
-                steps {
-                    step("01", "Empty block") { }
-                    step("02", "Block without a branch") {
-                        steps {
-                            if (false) {
-                                step("01", passed("Not executed"))
-                            }
-                        }
+                step("01", "Empty block") { }
+                step("02", "Block without a branch") {
+                    if (false) {
+                        step("01", passed("Not executed"))
                     }
-                    step("03", "Parent") {
-                        steps {
-                            step("01", "Empty child") { }
-                        }
-                    }
+                }
+                step("03", "Parent") {
+                    step("01", "Empty child") { }
                 }
             }
             RecordingReporter.forTest("TEST_EMPTY")
@@ -303,16 +263,12 @@ class TestBuilderTest {
     fun atomicStepDoesNotChangeThePathOfTheNextStep() {
         val reporter = withReporter {
             testBuilder("TEST_ATOMIC") {
-                steps {
-                    step("01", passed("First"))
-                    step("02", passed("Second"))
-                    step("03", "Block") {
-                        steps {
-                            step("01", passed("Inside the block"))
-                        }
-                    }
-                    step("04", passed("After the block"))
+                step("01", passed("First"))
+                step("02", passed("Second"))
+                step("03", "Block") {
+                    step("01", passed("Inside the block"))
                 }
+                step("04", passed("After the block"))
             }
             RecordingReporter.forTest("TEST_ATOMIC")
         }
@@ -334,9 +290,7 @@ class TestBuilderTest {
                     before {
                         step("01_before", actionData(ActionStatus.FAILED, "Failing step of before"))
                     }
-                    steps {
-                        step("01", passed("Skipped step of the main scenario"))
-                    }
+                    step("01", passed("Skipped step of the main scenario"))
                     after {
                         step("01_after", passed("Cleanup"))
                     }
@@ -356,10 +310,8 @@ class TestBuilderTest {
         val output = captureOutput {
             reporter = withReporter {
                 testBuilder("TEST_AFTER_AFTER_STEPS") {
-                    steps {
-                        step("01", actionData(ActionStatus.FAILED, "Failing step"))
-                        step("02", passed("Skipped step"))
-                    }
+                    step("01", actionData(ActionStatus.FAILED, "Failing step"))
+                    step("02", passed("Skipped step"))
                     after {
                         step("01_after", passed("Cleanup"))
                     }
@@ -379,15 +331,11 @@ class TestBuilderTest {
         val output = captureOutput {
             reporter = withReporter {
                 testBuilder("TEST_AFTER_STOP") {
-                    steps {
-                        step("01", "Block") {
-                            steps {
-                                step("01", actionData(ActionStatus.FAILED, "Failing step of the scenario"))
-                            }
-                            after {
-                                step("01_after", actionData(ActionStatus.FAILED, "Failing cleanup"))
-                                step("02_after", passed("Skipped cleanup"))
-                            }
+                    step("01", "Block") {
+                        step("01", actionData(ActionStatus.FAILED, "Failing step of the scenario"))
+                        after {
+                            step("01_after", actionData(ActionStatus.FAILED, "Failing cleanup"))
+                            step("02_after", passed("Skipped cleanup"))
                         }
                     }
                 }
@@ -408,15 +356,11 @@ class TestBuilderTest {
         val output = captureOutput {
             reporter = withReporter {
                 testBuilder("TEST_AFTER_OPTIONAL") {
-                    steps {
-                        step("01", "Block") {
-                            steps {
-                                step("01", actionData(ActionStatus.FAILED, "Failing step of the scenario"))
-                            }
-                            after {
-                                step("01_after", testAction(ActionStatus.FAILED, "Optional failing cleanup") { optional() })
-                                step("02_after", passed("Required passing cleanup"))
-                            }
+                    step("01", "Block") {
+                        step("01", actionData(ActionStatus.FAILED, "Failing step of the scenario"))
+                        after {
+                            step("01_after", testAction(ActionStatus.FAILED, "Optional failing cleanup"), optional = true)
+                            step("02_after", passed("Required passing cleanup"))
                         }
                     }
                 }
@@ -438,22 +382,17 @@ class TestBuilderTest {
         val output = captureOutput {
             reporter = withReporter {
                 testBuilder("TEST_BEFORE_STEP_OPTIONAL") {
-                    steps {
-                        step("01", "Optional block") {
-                            optional()
-                            before {
-                                step("01_before", actionData(ActionStatus.FAILED, "Failing step of before"))
-                            }
-                            steps {
-                                step("01", passed("Skipped step of the main scenario"))
-                            }
-                            after {
-                                step("01_after", passed("Cleanup"))
-                            }
+                    step("01", "Optional block", optional = true) {
+                        before {
+                            step("01_before", actionData(ActionStatus.FAILED, "Failing step of before"))
                         }
-                        step("02", "Next block") {
-                            steps { step("01", passed("Step of the next block")) }
+                        step("01", passed("Skipped step of the main scenario"))
+                        after {
+                            step("01_after", passed("Cleanup"))
                         }
+                    }
+                    step("02", "Next block") {
+                        step("01", passed("Step of the next block"))
                     }
                 }
                 RecordingReporter.forTest("TEST_BEFORE_STEP_OPTIONAL")
@@ -475,23 +414,18 @@ class TestBuilderTest {
         val output = captureOutput {
             reporter = withReporter {
                 testBuilder("TEST_BEFORE_OPTIONAL") {
-                    steps {
-                        step("01", "Optional block") {
-                            optional()
-                            before {
-                                step("01_before", passed("Passing step of before"))
-                                throw IllegalStateException("error in the before block")
-                            }
-                            steps {
-                                step("01", passed("Skipped step of the main scenario"))
-                            }
-                            after {
-                                step("01_after", passed("Cleanup"))
-                            }
+                    step("01", "Optional block", optional = true) {
+                        before {
+                            step("01_before", passed("Passing step of before"))
+                            throw IllegalStateException("error in the before block")
                         }
-                        step("02", "Next block") {
-                            steps { step("01", passed("Step of the next block")) }
+                        step("01", passed("Skipped step of the main scenario"))
+                        after {
+                            step("01_after", passed("Cleanup"))
                         }
+                    }
+                    step("02", "Next block") {
+                        step("01", passed("Step of the next block"))
                     }
                 }
                 RecordingReporter.forTest("TEST_BEFORE_OPTIONAL")
@@ -514,14 +448,11 @@ class TestBuilderTest {
         val reporter = withReporter {
             testBuilder("TEST_HOOK_FLAGS") {
                 before {
-                    step("01_before", "Optional block with an error") {
-                        optional()
+                    step("01_before", "Optional block with an error", optional = true) {
                         throw IllegalStateException("error in the step of before")
                     }
                 }
-                steps {
-                    step("01", passed("Step of the main scenario"))
-                }
+                step("01", passed("Step of the main scenario"))
                 after {
                     step("01_after", passed("Cleanup"))
                 }
@@ -541,9 +472,7 @@ class TestBuilderTest {
                 before {
                     step("01_before", passed("Passing step of before"))
                 }
-                steps {
-                    step("01", passed("Step of the main scenario"))
-                }
+                step("01", passed("Step of the main scenario"))
                 after {
                     step("01_after", passed("Passing step of after"))
                 }
@@ -556,9 +485,7 @@ class TestBuilderTest {
                     step("01_before", passed("Passing step of before"))
                     step("02_before", actionData(ActionStatus.FAILED, "Failing step of before"))
                 }
-                steps {
-                    step("01", passed("Skipped step of the main scenario"))
-                }
+                step("01", passed("Skipped step of the main scenario"))
                 after {
                     step("01_after", passed("Passing step of after"))
                 }
@@ -579,11 +506,8 @@ class TestBuilderTest {
         val output = captureOutput {
             reporter = withReporter {
                 testBuilder("TEST_ERROR") {
-                    steps {
-                        step("01", "Block") {
-                            optional()
-                            throw IllegalStateException("error in the body of the step")
-                        }
+                    step("01", "Block", optional = true) {
+                        throw IllegalStateException("error in the body of the step")
                     }
                 }
                 RecordingReporter.forTest("TEST_ERROR")
@@ -601,15 +525,9 @@ class TestBuilderTest {
         val output = captureOutput {
             withReporter {
                 testBuilder("TEST_LOG_PATH") {
-                    steps {
-                        step("01", "Outer block") {
-                            optional()
-                            steps {
-                                step("02", "Inner block") {
-                                    optional()
-                                    throw IllegalStateException("error in the nested step")
-                                }
-                            }
+                    step("01", "Outer block", optional = true) {
+                        step("02", "Inner block", optional = true) {
+                            throw IllegalStateException("error in the nested step")
                         }
                     }
                 }
@@ -625,27 +543,21 @@ class TestBuilderTest {
     fun assertionErrorInAStepIsCaught() {
         val reporter = withReporter {
             testBuilder("TEST_ASSERTION") {
-                steps {
-                    step("01", "Block with an assertion error") {
-                        optional()
-                        throw AssertionError("boom")
-                    }
-                    step("02", "Block with an assertion error in before") {
-                        optional()
-                        before { throw AssertionError("boom in before") }
-                        steps { step("01", passed("Skipped")) }
-                    }
-                    step("03", "Block with an assertion error in after") {
-                        optional()
-                        after { throw AssertionError("boom in after") }
-                    }
-                    step("04", "Block with an assertion error in steps") {
-                        optional()
-                        steps { throw AssertionError("boom in steps") }
-                    }
-                    step("05", "Next block") {
-                        steps { step("01", passed("Step of the next block")) }
-                    }
+                step("01", "Block with an assertion error", optional = true) {
+                    throw AssertionError("boom")
+                }
+                step("02", "Block with an assertion error in before", optional = true) {
+                    before { throw AssertionError("boom in before") }
+                    step("01", passed("Skipped"))
+                }
+                step("03", "Block with an assertion error in after", optional = true) {
+                    after { throw AssertionError("boom in after") }
+                }
+                step("04", "Block with an assertion error in steps", optional = true) {
+                    throw AssertionError("boom in steps")
+                }
+                step("05", "Next block") {
+                    step("01", passed("Step of the next block"))
                 }
             }
             RecordingReporter.forTest("TEST_ASSERTION")
@@ -663,16 +575,13 @@ class TestBuilderTest {
     fun assertionErrorStopsARequiredStepAndDoesNotStopAnOptionalOne() {
         val reporter = withReporter {
             testBuilder("TEST_ASSERTION_REQUIRED") {
-                steps {
-                    step("01", "Optional block") {
-                        optional()
-                        throw AssertionError("boom")
-                    }
-                    step("02", "Required block") {
-                        throw AssertionError("boom")
-                    }
-                    step("03", "Skipped block") { }
+                step("01", "Optional block", optional = true) {
+                    throw AssertionError("boom")
                 }
+                step("02", "Required block") {
+                    throw AssertionError("boom")
+                }
+                step("03", "Skipped block") { }
             }
             RecordingReporter.forTest("TEST_ASSERTION_REQUIRED")
         }
@@ -687,11 +596,8 @@ class TestBuilderTest {
     fun interruptedExceptionRestoresTheInterruptFlag() {
         val reporter = withReporter {
             testBuilder("TEST_INTERRUPT") {
-                steps {
-                    step("01", "Block") {
-                        optional()
-                        throw InterruptedException("the thread is interrupted")
-                    }
+                step("01", "Block", optional = true) {
+                    throw InterruptedException("the thread is interrupted")
                 }
             }
             RecordingReporter.forTest("TEST_INTERRUPT")
@@ -727,10 +633,8 @@ class TestBuilderTest {
         assertFailsWith<IllegalStateException> {
             withReporter {
                 testBuilder("TEST_OUTSIDE") {
-                    steps {
-                        step("01", passed("Passing step"))
-                        throw IllegalStateException("error in the code of the test")
-                    }
+                    step("01", passed("Passing step"))
+                    throw IllegalStateException("error in the code of the test")
                     after {
                         step("01_after", passed("Cleanup"))
                     }
@@ -799,10 +703,8 @@ class TestBuilderTest {
         val reporter = withReporter {
             assertFailsWith<Throwable> {
                 testBuilder("TEST_CRITICAL") {
-                    steps {
-                        step("01", "Block") {
-                            throw error
-                        }
+                    step("01", "Block") {
+                        throw error
                     }
                 }
             }

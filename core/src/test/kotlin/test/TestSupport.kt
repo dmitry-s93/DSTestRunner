@@ -17,7 +17,6 @@ package test
 
 import action.ActionData
 import action.ActionResult
-import action.ActionReturn
 import action.ActionStatus
 import config.MainConfig
 import reporter.ReporterSession
@@ -25,34 +24,16 @@ import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 
 /**
- * The configuration of a stand-in action.
- *
- * The stand-in derives from [ActionReturn], as the actions of the framework do, so the block of the
- * stand-in can set the name of the step with `name = "…"` and the name is kept by the action
- * itself. The lambda of the configuration of a framework action has the action as its receiver and
- * reaches the test through the outer receiver, so [TestBuilder.optional] can be called there. The
- * stand-in reproduces that shape: it declares no members of its own, so a call inside the lambda
- * goes to the test or to the action.
- */
-internal class TestActionConfig : ActionReturn()
-
-/**
  * Builds the data of an atomic step with the given status.
  *
- * [function] plays the role of the configuration lambda of an action: it is invoked before the data
- * is returned, so the test can call [TestBuilder.optional] there and can set the name of the step.
- * The name of the step is the name of the action when the block sets it, otherwise [name].
+ * The name of the step is [name].
  */
 internal fun testAction(
     status: ActionStatus,
-    name: String = "Action $status",
-    function: (TestActionConfig.() -> Unit)? = null
+    name: String = "Action $status"
 ): ActionData {
-    val action = TestActionConfig()
-    function?.invoke(action)
-    val stepName = action.customName.ifEmpty { name }
     val time = System.currentTimeMillis()
-    return ActionData(ActionResult(status), HashMap(), stepName, time, time)
+    return ActionData(ActionResult(status), HashMap(), name, time, time)
 }
 
 /** The data of a passing atomic step. */

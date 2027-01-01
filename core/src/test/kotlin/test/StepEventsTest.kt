@@ -66,13 +66,9 @@ class StepEventsTest {
     fun atomicAndCompositeStepsEmitStartAndFinish() {
         val reporter = withReporters(RecordingReporter::class.java.name) {
             testBuilder("TEST_EVENTS") {
-                steps {
-                    step("01", passed("First"))
-                    step("02", "Block") {
-                        steps {
-                            step("01", passed("Inside the block"))
-                        }
-                    }
+                step("01", passed("First"))
+                step("02", "Block") {
+                    step("01", passed("Inside the block"))
                 }
             }
             RecordingReporter.forTest("TEST_EVENTS")
@@ -106,9 +102,7 @@ class StepEventsTest {
     fun startEventOfAnAtomicStepCarriesTheStartTimeOfTheAction() {
         val reporter = withReporters(RecordingReporter::class.java.name) {
             testBuilder("TEST_START_TIME") {
-                steps {
-                    step("01", ActionData(ActionResult(ActionStatus.PASSED), HashMap(), "Action", 1000L, 2000L))
-                }
+                step("01", ActionData(ActionResult(ActionStatus.PASSED), HashMap(), "Action", 1000L, 2000L))
             }
             RecordingReporter.forTest("TEST_START_TIME")
         }
@@ -124,18 +118,16 @@ class StepEventsTest {
     fun finishEventOfAnAtomicStepCarriesTheParametersAndTheResultOfTheAction() {
         val reporter = withReporters(RecordingReporter::class.java.name) {
             testBuilder("TEST_FINISH") {
-                steps {
-                    step(
-                        "01",
-                        ActionData(
-                            ActionResult(ActionStatus.FAILED, "boom", "trace line"),
-                            hashMapOf("key" to "value"),
-                            "Failing action",
-                            1000L,
-                            2000L
-                        )
+                step(
+                    "01",
+                    ActionData(
+                        ActionResult(ActionStatus.FAILED, "boom", "trace line"),
+                        hashMapOf("key" to "value"),
+                        "Failing action",
+                        1000L,
+                        2000L
                     )
-                }
+                )
             }
             RecordingReporter.forTest("TEST_FINISH")
         }
@@ -159,9 +151,7 @@ class StepEventsTest {
                 before {
                     step("01_before", passed("Passing step of before"))
                 }
-                steps {
-                    step("01", passed("Step of the test"))
-                }
+                step("01", passed("Step of the test"))
                 after {
                     step("01_after", passed("Passing step of after"))
                 }
@@ -185,12 +175,9 @@ class StepEventsTest {
                     step("01_before", passed("Passing step of before"))
                     step("02_before", actionData(ActionStatus.FAILED, "Failing step of before"))
                 }
-                steps {
-                    step("01", passed("Skipped step of the test"))
-                }
+                step("01", passed("Skipped step of the test"))
                 after {
-                    step("01_after", "Failing block of after") {
-                        optional()
+                    step("01_after", "Failing block of after", optional = true) {
                         throw IllegalStateException("error in the block of after")
                     }
                 }
@@ -226,18 +213,16 @@ class StepEventsTest {
     fun failingStepCarriesTheEncodedErrorScreenshot() {
         val reporter = withReporters(RecordingReporter::class.java.name) {
             testBuilder("TEST_ERROR_IMAGE") {
-                steps {
-                    step(
-                        "01",
-                        ActionData(
-                            ActionResult(ActionStatus.FAILED, "boom", null, createImage()),
-                            hashMapOf(),
-                            "Failing step",
-                            1000L,
-                            2000L
-                        )
+                step(
+                    "01",
+                    ActionData(
+                        ActionResult(ActionStatus.FAILED, "boom", null, createImage()),
+                        hashMapOf(),
+                        "Failing step",
+                        1000L,
+                        2000L
                     )
-                }
+                )
             }
             RecordingReporter.forTest("TEST_ERROR_IMAGE")
         }
@@ -252,19 +237,17 @@ class StepEventsTest {
     fun comparisonStepCarriesTheComparisonDataAndTheNameWithoutTheSignInTheStart() {
         val reporter = withReporters(RecordingReporter::class.java.name) {
             testBuilder("TEST_COMPARISON") {
-                steps {
-                    step(
-                        "01",
-                        ActionData(
-                            ActionResult(ActionStatus.PASSED),
-                            hashMapOf("k" to "v"),
-                            "Shot",
-                            5000L,
-                            6000L,
-                            ScreenshotData(createImage(), emptySet(), emptySet())
-                        )
+                step(
+                    "01",
+                    ActionData(
+                        ActionResult(ActionStatus.PASSED),
+                        hashMapOf("k" to "v"),
+                        "Shot",
+                        5000L,
+                        6000L,
+                        ScreenshotData(createImage(), emptySet(), emptySet())
                     )
-                }
+                )
             }
             RecordingReporter.forTest("TEST_COMPARISON")
         }
@@ -283,19 +266,17 @@ class StepEventsTest {
         withScreenshotDirs(actualDir.toString(), baselineDir.toString()) {
             val reporter = withReporters(RecordingReporter::class.java.name) {
                 testBuilder("TEST_PATHS") {
-                    steps {
-                        step(
-                            "01",
-                            ActionData(
-                                ActionResult(ActionStatus.PASSED),
-                                hashMapOf("k" to "v"),
-                                "Shot",
-                                5000L,
-                                6000L,
-                                ScreenshotData(createImage(), emptySet(), emptySet())
-                            )
+                    step(
+                        "01",
+                        ActionData(
+                            ActionResult(ActionStatus.PASSED),
+                            hashMapOf("k" to "v"),
+                            "Shot",
+                            5000L,
+                            6000L,
+                            ScreenshotData(createImage(), emptySet(), emptySet())
                         )
-                    }
+                    )
                 }
                 RecordingReporter.forTest("TEST_PATHS")
             }
@@ -317,19 +298,17 @@ class StepEventsTest {
         withScreenshotDirs(actualDir.toString(), baselineDir.toString()) {
             val reporter = withReporters(RecordingReporter::class.java.name) {
                 testBuilder("TEST_FAILED_SHOT") {
-                    steps {
-                        step(
-                            "01",
-                            ActionData(
-                                ActionResult(ActionStatus.FAILED, "boom"),
-                                hashMapOf(),
-                                "Shot",
-                                5000L,
-                                6000L,
-                                ScreenshotData(createImage(), emptySet(), emptySet())
-                            )
+                    step(
+                        "01",
+                        ActionData(
+                            ActionResult(ActionStatus.FAILED, "boom"),
+                            hashMapOf(),
+                            "Shot",
+                            5000L,
+                            6000L,
+                            ScreenshotData(createImage(), emptySet(), emptySet())
                         )
-                    }
+                    )
                 }
                 RecordingReporter.forTest("TEST_FAILED_SHOT")
             }
@@ -353,29 +332,27 @@ class StepEventsTest {
         withScreenshotDirs(actualDir.toString(), baselineDir.toString()) {
             val reporter = withReporters(RecordingReporter::class.java.name) {
                 testBuilder("TEST_WITHOUT_SHOT") {
-                    steps {
-                        step(
-                            "01",
-                            ActionData(
-                                ActionResult(ActionStatus.PASSED),
-                                hashMapOf(),
-                                "Shot",
-                                5000L,
-                                6000L,
-                                ScreenshotData(createImage(), emptySet(), emptySet())
-                            )
+                    step(
+                        "01",
+                        ActionData(
+                            ActionResult(ActionStatus.PASSED),
+                            hashMapOf(),
+                            "Shot",
+                            5000L,
+                            6000L,
+                            ScreenshotData(createImage(), emptySet(), emptySet())
                         )
-                        step(
-                            "02",
-                            ActionData(
-                                ActionResult(ActionStatus.PASSED),
-                                hashMapOf(),
-                                "No shot",
-                                7000L,
-                                8000L
-                            )
+                    )
+                    step(
+                        "02",
+                        ActionData(
+                            ActionResult(ActionStatus.PASSED),
+                            hashMapOf(),
+                            "No shot",
+                            7000L,
+                            8000L
                         )
-                    }
+                    )
                 }
                 RecordingReporter.forTest("TEST_WITHOUT_SHOT")
             }
@@ -406,11 +383,8 @@ class StepEventsTest {
     fun compositeStepThatThrowsEmitsTheFinishEvent() {
         val reporter = withReporters(RecordingReporter::class.java.name) {
             testBuilder("TEST_THROW") {
-                steps {
-                    step("01", "Block") {
-                        optional()
-                        throw IllegalStateException("error in the body of the step")
-                    }
+                step("01", "Block", optional = true) {
+                    throw IllegalStateException("error in the body of the step")
                 }
             }
             RecordingReporter.forTest("TEST_THROW")
@@ -432,19 +406,17 @@ class StepEventsTest {
             val reporter = withReporters(RecordingReporter::class.java.name) {
                 assertFailsWith<AssertionError> {
                     testBuilder("TEST_COMPARISON_ERROR") {
-                        steps {
-                            step(
-                                "01",
-                                ActionData(
-                                    ActionResult(ActionStatus.PASSED),
-                                    hashMapOf(),
-                                    "Shot",
-                                    5000L,
-                                    6000L,
-                                    ScreenshotData(image, setOf(Coords(2, 2, 4, 4)), emptySet())
-                                )
+                        step(
+                            "01",
+                            ActionData(
+                                ActionResult(ActionStatus.PASSED),
+                                hashMapOf(),
+                                "Shot",
+                                5000L,
+                                6000L,
+                                ScreenshotData(image, setOf(Coords(2, 2, 4, 4)), emptySet())
                             )
-                        }
+                        )
                     }
                 }
                 RecordingReporter.forTest("TEST_COMPARISON_ERROR")
@@ -467,10 +439,8 @@ class StepEventsTest {
             RecordingReporter::class.java.name
         ) {
             testBuilder("TEST_RECEIVER_FAIL") {
-                steps {
-                    step("01", passed("First"))
-                    step("02", passed("Second"))
-                }
+                step("01", passed("First"))
+                step("02", passed("Second"))
             }
             RecordingReporter.forTest("TEST_RECEIVER_FAIL")
         }
@@ -486,9 +456,7 @@ class StepEventsTest {
             RecordingReporter::class.java.name
         ) {
             testBuilder("TEST_INFO_FAIL") {
-                steps {
-                    step("01", passed("First"))
-                }
+                step("01", passed("First"))
             }
             RecordingReporter.forTest("TEST_INFO_FAIL")
         }
@@ -504,9 +472,7 @@ class StepEventsTest {
             RecordingReporter::class.java.name
         ) {
             testBuilder("TEST_START_FAIL") {
-                steps {
-                    step("01", passed("First"))
-                }
+                step("01", passed("First"))
             }
             RecordingReporter.forTest("TEST_START_FAIL")
         }

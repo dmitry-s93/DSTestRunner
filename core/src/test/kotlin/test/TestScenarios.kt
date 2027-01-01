@@ -26,10 +26,8 @@ import storage.ValueStorage
 class TopLevelStepErrorScenario : TestBuilder("TEST_TOP", "Top level step with an error") {
     init {
         ValueStorage.setValue("key", "value")
-        steps {
-            step("01", "Block") {
-                throw IllegalStateException("error in the code of the test")
-            }
+        step("01", "Block") {
+            throw IllegalStateException("error in the code of the test")
         }
     }
 }
@@ -54,9 +52,7 @@ class InitErrorBeforeStepsScenario : TestBuilder("TEST_INIT", "Error in init bef
 /** A scenario whose code throws an error in `init` between the blocks. */
 class InitErrorBetweenBlocksScenario : TestBuilder("TEST_BETWEEN", "Error in init between the blocks") {
     init {
-        steps {
-            step("01", "Block") { }
-        }
+        step("01", "Block") { }
         throw IllegalStateException("error in init between the blocks")
     }
 }
