@@ -78,14 +78,6 @@ class BaseActionTest {
         assertTrue(PassingAction().getParameters().isEmpty())
     }
 
-    @Test
-    fun customNameIsKeptByTheAction() {
-        val action = PassingAction()
-        action.customName = "Custom name"
-
-        assertEquals("Custom name", action.customName)
-    }
-
     private class ThrowingAction : BaseAction() {
         override fun getName(): String = "Throwing action"
 

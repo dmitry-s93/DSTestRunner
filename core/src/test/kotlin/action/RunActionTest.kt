@@ -24,29 +24,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Checks the function that runs an action and builds the data of its step: the name of the block of
- * the action wins over the default name of the action, the times of the step are measured and the
- * screenshot is taken through [HasScreenshot] only.
+ * Checks the function that runs an action and builds the data of its step: the name of the step is
+ * the name of the action, the times of the step are measured and the screenshot is taken through
+ * [HasScreenshot] only.
  */
 class RunActionTest {
 
     @Test
-    fun customNameWinsOverTheDefaultName() {
-        val data = runAction(NamedAction()) { customName = "Custom name" }
-
-        assertEquals("Custom name", data.actionName)
-    }
-
-    @Test
-    fun emptyCustomNameLeavesTheDefaultName() {
+    fun defaultNameOfTheActionIsUsed() {
         val data = runAction(NamedAction())
-
-        assertEquals("Default name of the action", data.actionName)
-    }
-
-    @Test
-    fun emptyCustomNameSetByTheBlockLeavesTheDefaultName() {
-        val data = runAction(NamedAction()) { customName = "" }
 
         assertEquals("Default name of the action", data.actionName)
     }

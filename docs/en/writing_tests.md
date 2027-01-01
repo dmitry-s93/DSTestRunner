@@ -120,9 +120,7 @@ step("01", "Login and logout") {
 ```
 
 The nested steps are called in the body of the composite step: the failure of a required nested step stops
-the rest of the nested steps of the step, and the block `after` of the step still runs. No wrapper around
-the nested steps is needed: the deprecated wrapper of the older syntax is described in
-[Optional steps and composite steps](#optional-steps-and-composite-steps).
+the rest of the nested steps of the step, and the block `after` of the step still runs.
 
 A step is required by default: a `FAILED` or `BROKEN` step stops the test. The parameter `optional` of
 `step(...)` makes the step optional:
@@ -151,10 +149,6 @@ step("01", checkLoadPage(loginPage), name = "Stayed on the login page")
 The `name` parameter of `step(...)` is used for the step of that call only and is empty by default, so a
 step without the parameter keeps the default name of its action. An empty value means no name as well, and
 the value is used as it is written: the leading and the trailing spaces are kept.
-
-The older syntax `name = "…"` in the block of the action is deprecated: it keeps working for the existing
-tests, but new tests set the name with the `name` parameter of `step(...)`, which also wins over the name
-of the block.
 
 The parameters of an action are set in the block of the action:
 
@@ -230,25 +224,18 @@ Notes:
   executed;
 - the steps of the skipped part are not written to the report at all: they were not executed.
 
-The older syntax is deprecated: the wrapper `steps { }` around the nested steps of a composite step and the
-call `optional()` that makes the next step optional. Both keep working for the existing tests, but a new
-test calls the nested steps in the body of the composite step and passes `optional = true` to `step(...)`:
+The nested steps are called in the body of the composite step, and the optionality of a step is the
+`optional` parameter of `step(...)`:
 
 ```kotlin
-// deprecated: the wrapper around the nested steps and the call that makes the step optional
-step("02", "Negative case") {
-    optional()
-    steps {
-        step("01", click(loginPage.loginButton))
-    }
+// the nested steps are called in the body of the composite step, the step is optional by the parameter
+step("02", "Negative case", optional = true) {
+    step("01", click(loginPage.loginButton))
 }
 ```
 
-The deprecated `optional()` is applied to the step of the call only in two places: in the body of a
-composite step before its nested steps (the composite step itself) and in the block of an action (that
-action). A call in any other place, for example before a step, inside the `steps { }` block or after a
-nested step has already been started, is ignored and writes a warning to the log with the path of the step:
-the step is made optional by the parameter `optional` only.
+An atomic step takes the same parameter: `step("04", checkElementValue(loginPage.errorMessage, "Invalid
+credentials"), optional = true)` makes the action optional.
 
 ## Reusable steps
 

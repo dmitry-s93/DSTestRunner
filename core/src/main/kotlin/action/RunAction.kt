@@ -22,15 +22,14 @@ package action
  * action, executes the action, collects its parameters, resolves the name of the step and takes
  * the screenshot when the action implements [HasScreenshot].
  *
- * The name of the step is [ActionReturn.customName] when the block of the action sets it, otherwise
- * the name of the action itself.
+ * The name of the step is the name of the action itself.
  */
 fun <T : BaseAction> runAction(action: T, function: (T.() -> Unit)? = null): ActionData {
     val startTime = System.currentTimeMillis()
     function?.invoke(action)
     val result = action.execute()
     val parameters = action.getParameters()
-    val name = action.run { customName.ifEmpty { getName() } }
+    val name = action.getName()
     val screenshot = (action as? HasScreenshot)?.getScreenshot()
     val stopTime = System.currentTimeMillis()
     return ActionData(result, parameters, name, startTime, stopTime, screenshot)

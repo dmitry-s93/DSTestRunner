@@ -20,19 +20,15 @@ import action.ActionResult
 import action.ActionReturn
 import action.ActionStatus
 import action.ScreenshotData
-import action.actions.checkLoadPage
 import action.actions.click
 import config.Localization
 import config.ScreenshotConfig
 import org.json.JSONObject
 import pazone.ashot.coordinates.Coords
-import storage.PageStorage
 import storage.ValueStorage
 import test.element.Locator
 import test.element.LocatorType
 import test.page.Element
-import test.page.Page
-import test.page.PageData
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -47,9 +43,9 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * Checks how the name of a step is chosen: the default name of the action, the name set in the block
- * of the action, the name passed to `step(...)`, their priority, the empty value, the sign of the
- * comparison of the screenshots and the isolation of the name between the steps.
+ * Checks how the name of a step is chosen: the default name of the action, the name passed to
+ * `step(...)`, the empty value, the sign of the comparison of the screenshots and the isolation of
+ * the name between the steps.
  */
 class StepNamingTest {
     private val tempDir: Path = Files.createTempDirectory("step-naming-test")
@@ -64,15 +60,13 @@ class StepNamingTest {
             Files.walk(tempDir).sorted(Comparator.reverseOrder<Path>()).forEach { Files.delete(it) }
     }
 
-    // --- Default name and the block of the action ---
+    // --- Default name of the action ---
 
     @Test
     fun defaultNameOfTheActionIsUsedWhenNoNameIsSet() {
         val reporter = withReporter {
             testBuilder("TEST_DEFAULT_NAME") {
-                steps {
-                    step("01", click(element))
-                }
+                step("01", click(element))
             }
             RecordingReporter.forTest("TEST_DEFAULT_NAME")
         }
@@ -81,84 +75,13 @@ class StepNamingTest {
         assertEquals(Localization.get("ClickAction.DefaultName", element.displayName), step.name)
     }
 
-    @Test
-    fun actionResolvesItsNameFromItsBlock() {
-        val defaultName = Localization.get("ClickAction.DefaultName", element.displayName)
-        lateinit var named: ActionData
-        lateinit var plain: ActionData
-        withReporter {
-            testBuilder("TEST_RESOLVE_NAME") {
-                steps {
-                    named = click(element) { name = "Custom name" }
-                    plain = click(element)
-                    step("01", named)
-                }
-            }
-        }
-
-        assertEquals("Custom name", named.actionName)
-        assertEquals(defaultName, plain.actionName)
-    }
-
-    @Test
-    fun nameFromTheBlockOfTheActionIsTheNameOfTheStep() {
-        val reporter = withReporter {
-            testBuilder("TEST_BLOCK_NAME") {
-                steps {
-                    step("01", click(element) { name = "Custom name" })
-                }
-            }
-            RecordingReporter.forTest("TEST_BLOCK_NAME")
-        }
-
-        assertEquals("Custom name", assertNotNull(reporter.step("TEST_BLOCK_NAME.01")).name)
-    }
-
-    @Test
-    fun nameInTheBlockWorksTogetherWithOptional() {
-        val reporter = withReporter {
-            testBuilder("TEST_OPTIONAL_NAME") {
-                steps {
-                    step("01", click(element) { optional(); name = "Custom name" })
-                    step("02", passed("Next step"))
-                }
-            }
-            RecordingReporter.forTest("TEST_OPTIONAL_NAME")
-        }
-
-        assertEquals("Custom name", assertNotNull(reporter.step("TEST_OPTIONAL_NAME.01")).name)
-        assertEquals("Next step", assertNotNull(reporter.step("TEST_OPTIONAL_NAME.02")).name)
-    }
-
-    @Test
-    fun nameInTheTakeScreenshotBlockIsTheNameOfTheStep() {
-        val reporter = withCurrentPageRestored {
-            withReporter {
-                testBuilder("TEST_SHOT_BLOCK_NAME") {
-                    steps {
-                        step("01", checkLoadPage(page) {
-                            takeScreenshot {
-                                name = "Custom name"
-                            }
-                        })
-                    }
-                }
-                RecordingReporter.forTest("TEST_SHOT_BLOCK_NAME")
-            }
-        }
-
-        assertEquals("Custom name", assertNotNull(reporter.step("TEST_SHOT_BLOCK_NAME.01")).name)
-    }
-
     // --- Name passed to step(...) ---
 
     @Test
     fun nameOfTheStepParameterIsTheNameOfTheStep() {
         val reporter = withReporter {
             testBuilder("TEST_PARAM_NAME") {
-                steps {
-                    step("01", click(element), name = "From the step")
-                }
+                step("01", click(element), name = "From the step")
             }
             RecordingReporter.forTest("TEST_PARAM_NAME")
         }
@@ -167,28 +90,12 @@ class StepNamingTest {
     }
 
     @Test
-    fun nameOfTheStepParameterWinsOverTheNameOfTheAction() {
-        val reporter = withReporter {
-            testBuilder("TEST_PARAM_PRIORITY") {
-                steps {
-                    step("01", click(element) { name = "From the block" }, name = "From the step")
-                }
-            }
-            RecordingReporter.forTest("TEST_PARAM_PRIORITY")
-        }
-
-        assertEquals("From the step", assertNotNull(reporter.step("TEST_PARAM_PRIORITY.01")).name)
-    }
-
-    @Test
     fun emptyNameLeavesTheDefaultNameOfTheAction() {
         val defaultName = Localization.get("ClickAction.DefaultName", element.displayName)
         val reporter = withReporter {
             testBuilder("TEST_EMPTY_NAME") {
-                steps {
-                    step("01", click(element) { name = ""; optional() })
-                    step("02", click(element), name = "")
-                }
+                step("01", click(element), name = "", optional = true)
+                step("02", click(element), name = "")
             }
             RecordingReporter.forTest("TEST_EMPTY_NAME")
         }
@@ -201,9 +108,7 @@ class StepNamingTest {
     fun nameOfTheStepIsKeptAsItIsWritten() {
         val reporter = withReporter {
             testBuilder("TEST_PADDED_NAME") {
-                steps {
-                    step("01", click(element), name = "  Padded name  ")
-                }
+                step("01", click(element), name = "  Padded name  ")
             }
             RecordingReporter.forTest("TEST_PADDED_NAME")
         }
@@ -215,12 +120,8 @@ class StepNamingTest {
     fun compositeStepKeepsTheNameOfItsArgument() {
         val reporter = withReporter {
             testBuilder("TEST_COMPOSITE_NAME") {
-                steps {
-                    step("01", "Block") {
-                        steps {
-                            step("01", passed("Inside the block"))
-                        }
-                    }
+                step("01", "Block") {
+                    step("01", passed("Inside the block"))
                 }
             }
             RecordingReporter.forTest("TEST_COMPOSITE_NAME")
@@ -236,13 +137,9 @@ class StepNamingTest {
     fun stepsOfACompositeStepGetTheirOwnNames() {
         val reporter = withReporter {
             testBuilder("TEST_TWO_NAMES") {
-                steps {
-                    step("01", "Block") {
-                        steps {
-                            step("01", click(element) { name = "First name"; optional() })
-                            step("02", click(element) { name = "Second name"; optional() })
-                        }
-                    }
+                step("01", "Block") {
+                    step("01", click(element), name = "First name", optional = true)
+                    step("02", click(element), name = "Second name", optional = true)
                 }
             }
             RecordingReporter.forTest("TEST_TWO_NAMES")
@@ -252,49 +149,22 @@ class StepNamingTest {
         assertEquals("Second name", assertNotNull(reporter.step("TEST_TWO_NAMES.01.02")).name)
     }
 
+    // --- Errors of the action ---
+
     @Test
-    fun nameOfTheStepIsNotHandedToTheNextStepWhenTheActionFails() {
+    fun notImplementedErrorOfAnActionIsNotCaught() {
         val reporter = withReporter {
             testBuilder("TEST_ACTION_ERROR") {
-                steps {
-                    assertFailsWith<NotImplementedError> {
-                        step("01", throwingAction { name = "Custom name" })
-                    }
-                    step("02", passed("Own name"))
+                assertFailsWith<NotImplementedError> {
+                    step("01", throwingAction())
                 }
+                step("02", passed("Own name"))
             }
             RecordingReporter.forTest("TEST_ACTION_ERROR")
         }
 
         assertNull(reporter.step("TEST_ACTION_ERROR.01"))
         assertEquals("Own name", assertNotNull(reporter.step("TEST_ACTION_ERROR.02")).name)
-    }
-
-    @Test
-    fun nameOfTheStepIsNotHandedToTheNextStepWhenTheComparisonFails() {
-        withScreenshotDirs(actualDir.toString(), baselineDir.toString()) {
-            val image = object : BufferedImage(12, 10, BufferedImage.TYPE_INT_RGB) {
-                override fun getSubimage(x: Int, y: Int, w: Int, h: Int): BufferedImage {
-                    throw AssertionError("the comparison failed")
-                }
-            }
-            val reporter = withReporter {
-                testBuilder("TEST_COMPARISON_ERROR_NAME") {
-                    steps {
-                        assertFailsWith<AssertionError> {
-                            step("01", screenshotAction(image) { name = "Custom name" })
-                        }
-                        step("02", passed("Own name"))
-                    }
-                }
-                RecordingReporter.forTest("TEST_COMPARISON_ERROR_NAME")
-            }
-
-            assertEquals(
-                "Own name",
-                assertNotNull(reporter.step("TEST_COMPARISON_ERROR_NAME.02")).name
-            )
-        }
     }
 
     // --- The sign of the comparison of the screenshots ---
@@ -306,9 +176,7 @@ class StepNamingTest {
             val output = captureOutput {
                 reporter = withReporter {
                     testBuilder("TEST_SIGN_NAME") {
-                        steps {
-                            step("01", screenshotAction(createImage()) { name = "Custom name" })
-                        }
+                        step("01", screenshotAction(createImage()), name = "Custom name")
                     }
                     RecordingReporter.forTest("TEST_SIGN_NAME")
                 }
@@ -338,9 +206,7 @@ class StepNamingTest {
 
         withReporter {
             testBuilder("TEST_ACTION_DATA") {
-                steps {
-                    step("01", data, name = "Custom name")
-                }
+                step("01", data, name = "Custom name")
             }
         }
 
@@ -357,8 +223,6 @@ class StepNamingTest {
 
     private val element = Element(Locator("//button[@id='login']", LocatorType.XPATH), "Login button")
 
-    private val page = Page(PageData("Login page"))
-
     private fun createImage(): BufferedImage {
         val image = BufferedImage(12, 10, BufferedImage.TYPE_INT_RGB)
         val graphics = image.createGraphics()
@@ -372,36 +236,13 @@ class StepNamingTest {
     }
 
     /**
-     * Builds the data of a passing step with a screenshot: the block of the stand-in action sets the
-     * name of the step, the screenshot is attached to the data afterwards.
+     * Builds the data of a passing step with a screenshot: the screenshot is attached to the data
+     * afterwards.
      */
-    private fun screenshotAction(
-        image: BufferedImage,
-        function: (TestActionConfig.() -> Unit)? = null
-    ): ActionData {
-        val data = testAction(ActionStatus.PASSED, "Shot", function)
+    private fun screenshotAction(image: BufferedImage): ActionData {
+        val data = testAction(ActionStatus.PASSED, "Shot")
         val screenshot = ScreenshotData(image, setOf(Coords(2, 2, 4, 4)), emptySet())
         return ActionData(data.actionResult, data.actionParameters, data.actionName, 5000L, 6000L, screenshot)
-    }
-
-    /**
-     * Runs [block] with the current page of [PageStorage] restored afterwards: an action that sets
-     * the current page keeps it in a thread local, so the test puts the previous value back.
-     */
-    private fun <T> withCurrentPageRestored(block: () -> T): T {
-        val field = PageStorage::class.java.getDeclaredField("currentPage")
-        field.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        val currentPage = field.get(null) as ThreadLocal<Any?>
-        val previous = currentPage.get()
-        try {
-            return block()
-        } finally {
-            if (previous == null)
-                currentPage.remove()
-            else
-                currentPage.set(previous)
-        }
     }
 
     /**
@@ -455,9 +296,8 @@ private class ThrowingAction : ActionReturn() {
 }
 
 /** Builds the data of a step of an action that throws before the step is executed. */
-private fun throwingAction(function: (ThrowingAction.() -> Unit)? = null): ActionData {
+private fun throwingAction(): ActionData {
     val action = ThrowingAction()
-    function?.invoke(action)
     val startTime = System.currentTimeMillis()
     val result = action.execute()
     return ActionData(result, HashMap(), action.getName(), startTime, System.currentTimeMillis())

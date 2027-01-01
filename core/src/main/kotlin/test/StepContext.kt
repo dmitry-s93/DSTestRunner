@@ -43,7 +43,10 @@ internal class StepContext(
     /** The hook whose block is running at this level, or null when the level runs outside a hook. */
     var hook: StepHook? = null
 ) {
-    /** Whether the next step of this level is required; [TestBuilder.optional] clears the flag. */
+    /**
+     * Whether the next step of this level is required; the parameter `optional` of `step(...)` clears
+     * the flag.
+     */
     var required: Boolean = true
 
     /** The worst status of the steps executed at this level. */
