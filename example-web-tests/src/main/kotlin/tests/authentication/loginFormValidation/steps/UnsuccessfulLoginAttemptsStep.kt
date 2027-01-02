@@ -5,7 +5,7 @@ import action.actions.checkLoadPage
 import action.actions.click
 import action.actions.setFieldValue
 import action.actions.web.setPage
-import pages.AuthorizationPageList.Companion.loginPage
+import pages.AuthorizationPageList.loginPage
 import test.TestBuilder
 import users.lockedUser
 import users.standardUser
