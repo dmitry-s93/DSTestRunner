@@ -5,8 +5,8 @@ import action.actions.click
 import action.actions.setFieldValue
 import action.actions.web.closeBrowser
 import action.actions.web.openBrowser
-import pages.AuthorizationPageList.Companion.loginPage
-import pages.ProductsPageList.Companion.inventoryPage
+import pages.AuthorizationPageList.loginPage
+import pages.ProductsPageList.inventoryPage
 import reporter.allure.Allure
 import reporter.allure.SeverityLevel
 import test.TestBuilder

@@ -2,7 +2,7 @@ package tests.authentication.loginFormValidation
 
 import action.actions.web.closeBrowser
 import action.actions.web.openBrowser
-import pages.AuthorizationPageList.Companion.loginPage
+import pages.AuthorizationPageList.loginPage
 import reporter.allure.Allure
 import reporter.allure.SeverityLevel
 import test.TestBuilder

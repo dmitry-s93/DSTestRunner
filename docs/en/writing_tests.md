@@ -263,8 +263,8 @@ import action.actions.checkElementValue
 import action.actions.checkLoadPage
 import action.actions.click
 import action.actions.setFieldValue
-import pages.AuthorizationPageList.Companion.loginPage
-import pages.ProductsPageList.Companion.inventoryPage
+import pages.AuthorizationPageList.loginPage
+import pages.ProductsPageList.inventoryPage
 import test.TestBuilder
 
 fun TestBuilder.login(userLogin: String, userPassword: String) {
@@ -328,17 +328,15 @@ import pages.saucedemo.LoginPage
 import test.element.Locator
 import test.page.PageData
 
-class AuthorizationPageList {
-    companion object {
-        val loginPage = LoginPage(
-            PageData(
-                pageName = "Login",
-                description = "Login page",
-                urlPath = "",
-                identifier = Locator("//input[@id='login-button']")
-            )
+object AuthorizationPageList {
+    val loginPage = LoginPage(
+        PageData(
+            pageName = "Login",
+            description = "Login page",
+            urlPath = "",
+            identifier = Locator("//input[@id='login-button']")
         )
-    }
+    )
 }
 ```
 

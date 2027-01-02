@@ -4,15 +4,13 @@ import pages.saucedemo.LoginPage
 import test.element.Locator
 import test.page.PageData
 
-class AuthorizationPageList {
-    companion object {
-        val loginPage = LoginPage(
-            PageData(
-                pageName = "Login",
-                description = "Login page",
-                urlPath = "",
-                identifier = Locator("//input[@id='login-button']")
-            )
+object AuthorizationPageList {
+    val loginPage = LoginPage(
+        PageData(
+            pageName = "Login",
+            urlPath = "",
+            identifier = Locator("//input[@id='login-button']"),
+            description = "Login page",
         )
-    }
+    )
 }
