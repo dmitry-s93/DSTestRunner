@@ -135,7 +135,7 @@ Notes:
 |--------------------|----------------------|
 | `Failed to create reporter session for '...'` | The class of the reporter is not found or is not a reporter: check the value of `Main.reporterImpl` |
 | `Test results will not be saved` | No reporter was created for the test: all the classes of `Main.reporterImpl` are wrong |
-| `Reporter session not created` | A step was reported before the session of the reporters: the code of the test runs before `TestBuilder` is created |
+| `Reporter session not created` | A step or the metadata of the test was reported outside the session of the reporters: the test is run without the session, or the code calls the reporters directly |
 | `Failed to close reporter session for '...'` | The reporter could not finish its file or its transaction, the message has the error |
 | `Could not find class '...'` of a reporter | The value of `Main.reporterImpl` is not a class of the module: the names are `reporter.allure.AllureReporter`, `reporter.csv.CsvReporter`, `reporter.database.DatabaseReporter` |
 
@@ -187,5 +187,10 @@ Notes:
 - the identifier of the thread at the beginning of a line shows which test wrote the message: the tests run
   in parallel;
 - `Program arguments:` at the start of the run is the list of the arguments of the run;
-- `Number of tests to run:` is the number of the tests after the `-tests` argument: a name of a test that
-  does not match any test of the list is skipped, so the number may be smaller than expected.
+- `Tests to run: <X> (total: <T>, filtered out: <Y>, disabled: <Z>)` is the summary of the suite: `X` tests
+  start, `T` is the number of the tests after the `-tests` argument, `Y` is the number of the tests the
+  metadata filters left out and `Z` is the number of the tests with `@DisabledTest`, so `X + Y + Z = T`;
+  a name of the `-tests` argument that does not match any test of the list is skipped, so the number may be
+  smaller than expected;
+- `Disabled tests (<Z>):` and the lines `- <id>: <reason>` list the tests with `@DisabledTest` and their
+  reasons: those tests are neither created nor started.

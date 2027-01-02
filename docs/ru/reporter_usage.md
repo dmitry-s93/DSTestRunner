@@ -42,8 +42,9 @@
   создаётся в потоке теста, поэтому репортёры разных тестов не разделяют состояние;
 - блок репортёра в конфигурации (`AllureReporter`, `CsvReporter`, `DatabaseReporter`) читается только тогда,
   когда класс репортёра перечислен в `Main.reporterImpl`;
-- репортёр получает идентификатор и имя теста (`TestBuilder("<id>", "<name>")`), затем каждый шаг с его
-  параметрами, результатом, изображениями сравнения и временем, и завершается, когда тест заканчивается;
+- репортёр получает идентификатор и имя теста (`@TestCase(id = "<id>", name = "<name>")`), его метаданные
+  (`setTestMetadata`), затем каждый шаг с его параметрами, результатом, изображениями сравнения и временем, и
+  завершается, когда тест заканчивается;
 - репортёр получает события начала и завершения шага. Событие начала несёт идентификатор шага, путь его
   контейнера, имя шага, время начала и признак того, является ли шаг контейнером; параметры шага не входят в
   событие начала, потому что параметры действия известны только после выполнения действия. Репортёр не обязан
@@ -87,53 +88,73 @@
 - каталог создаётся до запуска тестов, запуск падает при старте, когда каталог создать нельзя;
 - отчёт просматривается командной строкой Allure: `allure serve example-web-tests/build/allure-results`;
 - в каждый тест добавляются метки `thread`, `framework` (`DSTestRunner`) и `language` (`kotlin`), остальные
-  метки и ссылки задаёт сам тест, см. [Allure DSL](#allure-dsl);
+  метки и ссылки задаёт сам тест, см. [Метаданные Allure](#метаданные-allure);
 - статус теста — худший статус его шагов: `failed` хуже `broken`, `broken` хуже `passed`;
 - у шага со сравнением скриншотов есть вложения `Actual screenshot`, `Baseline screenshot` и
   `Screenshot with differences`; у неуспешного шага есть вложение `Screenshot of the error`;
 - повторяющийся идентификатор шага в одном тесте записывается с предупреждением `Duplicate step ID` в логе,
   побеждает последний шаг с этим идентификатором.
 
-### Allure DSL
+### Метаданные Allure
 
-Блок `allure { }` теста задаёт метки, описание и ссылки отчёта Allure:
+Метаданные отчёта Allure теста задаются аннотацией `@Allure` класса:
 
 ```kotlin
+import reporter.allure.Allure
+import reporter.allure.AllureLink
 import reporter.allure.SeverityLevel
-import reporter.allure.allure
 
-class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
-    init {
-        allure {
-            epic("Authentication")
-            feature("User Login")
-            story("Login and logout")
-            description("User Login/Logout Direct Test")
-            severity(SeverityLevel.BLOCKER)
-            tmsLink("TEST-1234")
-            issue("BUG-42")
-            link("Documentation", "https://example.com/docs", "custom")
-        }
+@TestCase(id = "TEST_01", name = "Login and logout")
+@TestSuite("Authentication", "User Login", "Login and logout")
+@Allure(
+    id = "101",
+    description = "User Login/Logout Direct Test",
+    severity = SeverityLevel.BLOCKER,
+    tmsLink = "TEST-1234",
+    issue = "BUG-42",
+    link = [AllureLink("Documentation", "https://example.com/docs", "custom")]
+)
+class LoginAndLogoutTest : TestBuilder() {
+    override fun execute() {
         // ...
     }
 }
 ```
 
-| Функция | Описание |
-|---------|----------|
-| `epic(name)`, `feature(name)`, `story(name)` | Задаёт метки `epic`, `feature` и `story` |
-| `severity(severity)` | Задаёт метку `severity`: `SeverityLevel.BLOCKER`, `CRITICAL`, `NORMAL`, `MINOR` или `TRIVIAL` |
-| `description(text)` | Задаёт описание теста |
-| `link(name, url, type)` | Добавляет ссылку с именем, URL и типом; тип по умолчанию `custom` |
-| `tmsLink(value)` | Добавляет ссылку типа `tms` со значением в качестве имени |
-| `issue(value)` | Добавляет ссылку типа `issue` со значением в качестве имени |
-| `allureId(value)` | Задаёт метку `AS_ID` со значением |
+| Параметр | Описание |
+|----------|----------|
+| `id` | Задаёт метку `AS_ID` со значением |
+| `epic`, `feature`, `story` | Задаёт метки `epic`, `feature` и `story`; по умолчанию пустые |
+| `severity` | Задаёт метку `severity`: `SeverityLevel.BLOCKER`, `CRITICAL`, `NORMAL`, `MINOR` или `TRIVIAL`; по умолчанию `NORMAL` |
+| `description` | Задаёт описание теста |
+| `link` | Добавляет ссылку с именем, URL и типом; тип по умолчанию `custom` |
+| `tmsLink` | Добавляет ссылку типа `tms` со значением в качестве имени |
+| `issue` | Добавляет ссылку типа `issue` со значением в качестве имени |
 
 Примечания:
 
-- блок работает только тогда, когда репортёр Allure включён: когда его нет в `Main.reporterImpl`, блок
-  ничего не делает;
-- блок выполняется в конструкторе теста, до выполнения шагов, поэтому обычно он — первый блок теста.
+- пустое значение параметра означает «не задано»: пустая строка не даёт ни метки, ни ссылки;
+- аннотация читается только тогда, когда репортёр Allure включён: когда его нет в `Main.reporterImpl`,
+  аннотация игнорируется;
+- аннотация читается до выполнения шагов, поэтому это единственное место метаданных отчёта.
+
+#### Уровни иерархии и сьют теста
+
+Метки `epic`, `feature` и `story` берутся из уровней сьюта теста (`@TestSuite`), когда все три параметра
+`@Allure` пусты:
+
+```kotlin
+@TestSuite("Authentication", "User Login", "Login and logout")
+@Allure(description = "User Login/Logout Direct Test")
+class LoginAndLogoutTest : TestBuilder()
+```
+
+даёт метки `epic=Authentication`, `feature=User Login` и `story=Login and logout`.
+
+Два источника никогда не сливаются: если в `@Allure` задан хотя бы один из `epic`, `feature` и `story`,
+уровни сьюта для меток не используются вообще, метки — ровно те значения, что написаны в аннотации.
+Незаполненный уровень не даёт метки, поэтому сьют из двух уровней даёт метки `epic` и `feature` без
+`story`, а тест без `@TestSuite` и с пустой `@Allure` не имеет ни одной из трёх меток.
 
 ## Репортёр CSV
 

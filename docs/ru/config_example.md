@@ -205,7 +205,7 @@
 | Актуальный | `<actualScreenshotDir>/<sessionId>/<testId>/<parentId>_<stepId>.png` | PNG |
 | С различиями | `<actualScreenshotDir>/<sessionId>/<testId>/<parentId>_<stepId>_marked.png` | PNG |
 
-- `<testId>` — идентификатор теста из `TestBuilder("<id>", "<name>")`;
+- `<testId>` — идентификатор теста из `@TestCase(id = "<id>", name = "<name>")`;
 - `<parentId>` — путь родительских шагов, в котором точки заменены на подчёркивания: шаг `02` внутри шага
   `01` теста `TEST_01` даёт `TEST_01_01_02.png`, шаг самого теста даёт `TEST_01_02.png`;
 - `<sessionId>` — метка времени запуска (`MainConfig.sessionId`), поэтому у каждого запуска свой каталог

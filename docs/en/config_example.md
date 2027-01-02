@@ -204,7 +204,7 @@ test identifier and the step path:
 | Actual | `<actualScreenshotDir>/<sessionId>/<testId>/<parentId>_<stepId>.png` | PNG |
 | Diff | `<actualScreenshotDir>/<sessionId>/<testId>/<parentId>_<stepId>_marked.png` | PNG |
 
-- `<testId>` is the identifier of the test from `TestBuilder("<id>", "<name>")`;
+- `<testId>` is the identifier of the test from `@TestCase(id = "<id>", name = "<name>")`;
 - `<parentId>` is the path of the parent steps with dots replaced by underscores: the step `02` inside the
   step `01` of the test `TEST_01` gives `TEST_01_01_02.png`, a step of the test itself gives
   `TEST_01_02.png`;

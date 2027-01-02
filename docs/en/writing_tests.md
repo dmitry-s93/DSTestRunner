@@ -86,20 +86,34 @@ parallelism is set by `Main.threads` and the `-threads` argument.
 
 ## A test class
 
-A test is a class that extends `test.TestBuilder`. The test gets an identifier and a name:
+A test is a class that extends `test.TestBuilder`. The metadata of the test is declared by annotations
+above the class, and the scenario of the test is written in `execute`:
 
 ```kotlin
-class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
-    init {
+@TestCase(id = "TEST_01", name = "Login and logout")
+@TestSuite("Authentication", "User Login")
+@TestTags("smoke", "regression")
+@Allure(id = "101", description = "User Login/Logout Direct Test", severity = SeverityLevel.BLOCKER)
+class LoginAndLogoutTest : TestBuilder() {
+    override fun execute() {
         // the content of the test
     }
 }
 ```
 
-- the identifier is used in the report, in the names of the screenshot files and in the CSV file;
-- the name is shown in the report;
-- everything the test does is placed in `init`: the test is executed when the class is created, there are no
-  test methods;
+- `@TestCase` is required: the identifier is used in the report, in the names of the screenshot files and
+  in the CSV file, the name is shown in the report; the identifier and the name must not be blank and the
+  identifier must be unique within the list of the tests;
+- `@TestSuite` is the path of the sections of the test, from the top section to the bottom one: the runner
+  filters the tests by it, and a reporter may map the levels to the hierarchy of its report (the Allure
+  reporter does, see [reporter_usage.md](reporter_usage.md)); at most 10 levels are allowed;
+- `@TestTags` are the tags of the test: the runner filters the tests by them, a tag matches regardless of
+  the case, the values are trimmed and the duplicates are dropped;
+- `@Allure` is the metadata of the Allure report: `id`, `epic`, `feature`, `story`, `description`,
+  `severity`, `tmsLink`, `issue` and the links; an empty value means "not set";
+- `@DisabledTest(reason = "...")` switches the test off: the test is neither created nor started and the
+  reason is printed in the list of the disabled tests;
+- the scenario of the test is written in `override fun execute()`: the steps are allowed there only;
 - the class must have a constructor without parameters, the runner creates it by reflection;
 - the fields of the class are available in all the blocks of the test.
 
@@ -161,8 +175,9 @@ step("01", isExist(loginPage.errorMessage) {
 ## Parts of a test: before, steps, after
 
 ```kotlin
-class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
-    init {
+@TestCase(id = "TEST_01", name = "Login and logout")
+class LoginAndLogoutTest : TestBuilder() {
+    override fun execute() {
         before {
             step("01_before", openBrowser(loginPage))
             step("02_before", checkLoadPage(loginPage))
@@ -673,7 +688,10 @@ Notes:
   the run continue;
 - an unexpected exception in the code of a test inside a step or inside a block of a composite step is
   reported as a `BROKEN` step, the step is closed and `after` is still executed; an exception outside a
-  step (for example in `init` before the first step) still aborts the test;
+  step (for example in `execute` before the first step) still aborts the test;
+- a call of `step`, `before` or `after` outside the phase of the execution of the scenario — before the
+  start of the test and after its end, including a helper called in `init` — fails with
+  `IllegalStateException` that names `override fun execute()`;
 - the run is over when all the threads are finished, the runner does not change its exit code because of
   failed tests.
 

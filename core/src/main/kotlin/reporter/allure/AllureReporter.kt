@@ -27,6 +27,7 @@ import reporter.ImageComparisonArtifact
 import reporter.ReportReceiver
 import reporter.ReporterSession
 import reporter.StepFinishedEvent
+import reporter.TestMetadata
 import utils.EncodedImage
 import utils.ImageFormat
 import utils.ImageUtils
@@ -55,6 +56,56 @@ class AllureReporter : ReportReceiver {
         this.testId = testId
         this.testName = testName
         this.startTime = System.currentTimeMillis()
+    }
+
+    /**
+     * Reads the annotation [Allure] of the class of the test and fills the labels and the links of
+     * the report.
+     *
+     * The levels of the hierarchy come from the annotation; when all three of them are empty, they
+     * are taken from the first three levels of the suite of the test. If at least one level is set
+     * in the annotation, the suite is not used at all, so the two sources are never merged. A level
+     * that stays empty adds no label.
+     *
+     * The severity label is added only when the test carries the annotation: the default of the
+     * annotation is the severity Allure assumes for a test without the label. An empty value of a
+     * link gives no link.
+     */
+    override fun setTestMetadata(metadata: TestMetadata) {
+        val allure = metadata.testClass.java.getAnnotation(Allure::class.java) ?: return
+        if (allure.id.isNotEmpty())
+            addLabel("AS_ID", allure.id)
+        addLevelLabels(metadata.suite, allure)
+        if (allure.description.isNotEmpty())
+            this.description = allure.description
+        addLabel("severity", allure.severity.value)
+        if (allure.tmsLink.isNotEmpty())
+            addLink(allure.tmsLink, type = "tms")
+        if (allure.issue.isNotEmpty())
+            addLink(allure.issue, type = "issue")
+        allure.link.forEach { link ->
+            val url = link.url.ifEmpty { null }
+            val type = link.type.ifEmpty { "custom" }
+            addLink(link.name, url, type)
+        }
+    }
+
+    /**
+     * Adds the labels of the levels of the hierarchy: the levels of the annotation when at least one
+     * of them is set, otherwise the first three levels of the suite of the test.
+     */
+    private fun addLevelLabels(suite: List<String>, allure: Allure) {
+        val explicit = listOf(allure.epic, allure.feature, allure.story)
+        val levels = if (explicit.all { it.isEmpty() })
+            listOf(suite.getOrNull(0), suite.getOrNull(1), suite.getOrNull(2))
+        else
+            explicit
+        val names = listOf("epic", "feature", "story")
+        names.forEachIndexed { index, name ->
+            val level = levels[index]
+            if (!level.isNullOrEmpty())
+                addLabel(name, level)
+        }
     }
 
     override fun stepFinished(event: StepFinishedEvent) {
@@ -149,45 +200,6 @@ class AllureReporter : ReportReceiver {
         )
     }
 
-    fun epic(name: String) {
-        addLabel("epic", name)
-    }
-
-    fun feature(name: String) {
-        addLabel("feature", name)
-    }
-
-    fun story(name: String) {
-        addLabel("story", name)
-    }
-
-    fun severity(severity: SeverityLevel) {
-        addLabel("severity", severity.value)
-    }
-
-    fun description(description: String) {
-        this.description = description
-    }
-
-    fun link(name: String, url: String? = null, type: String? = null) {
-        var linkType = type
-        if (linkType.isNullOrEmpty())
-            linkType = "custom"
-        addLink(name, url, linkType)
-    }
-
-    fun tmsLink(value: String) {
-        addLink(value, type = "tms")
-    }
-
-    fun issue(value: String) {
-        addLink(value, type = "issue")
-    }
-
-    fun allureId(value: String) {
-        addLabel("AS_ID", value)
-    }
-
     private fun getStatus(result: ActionStatus): String {
         return when (result) {
             ActionStatus.PASSED -> "passed"
@@ -270,14 +282,6 @@ class AllureReporter : ReportReceiver {
             put("name", name)
             put("source", fileName)
             put("type", format.mimeType)
-        }
-    }
-}
-
-fun allure(function: AllureReporter.() -> Unit) {
-    ReporterSession.getSession().forEach { session ->
-        if (session is AllureReporter) {
-            function.invoke(session)
         }
     }
 }

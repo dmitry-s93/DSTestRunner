@@ -20,6 +20,7 @@ import action.ActionResult
 import action.ActionStatus
 import config.MainConfig
 import reporter.ReporterSession
+import reporter.TestMetadata
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 
@@ -44,14 +45,30 @@ internal fun actionData(status: ActionStatus, name: String = "Action $status"): 
     testAction(status, name)
 
 /**
- * A test whose scenario is given by [scenario] and runs in `init`, as the scenarios of the tests of
- * the framework do.
+ * A test whose scenario is given by [scenario]: the metadata of the test comes through the internal
+ * seam of the test stand, so the test needs no annotations of its class.
+ *
+ * The test is built and started at once: the caller gets the object of the test that has already
+ * run its scenario, as the tests of the framework get the object the worker has run.
  */
-internal fun testBuilder(id: String, scenario: TestBuilder.() -> Unit): TestBuilder =
+internal fun testBuilder(id: String, scenario: TestBuilder.() -> Unit): TestBuilder {
+    val test = scenarioBuilder(id, scenario)
+    test.run()
+    return test
+}
+
+/**
+ * Builds a test whose scenario is given by [scenario] without starting it: the caller decides when
+ * and how many times [TestBuilder.run] is called.
+ */
+internal fun scenarioBuilder(id: String, scenario: TestBuilder.() -> Unit): TestBuilder =
     ScenarioTestBuilder(id, scenario)
 
-private class ScenarioTestBuilder(id: String, scenario: TestBuilder.() -> Unit) : TestBuilder(id, "Test $id") {
-    init {
+private class ScenarioTestBuilder(
+    id: String,
+    private val scenario: TestBuilder.() -> Unit
+) : TestBuilder(TestMetadata(id, "Test $id", emptyList(), emptyList(), ScenarioTestBuilder::class)) {
+    override fun execute() {
         scenario()
     }
 }

@@ -18,7 +18,6 @@ package test
 import action.ActionStatus
 import reporter.ReporterSession
 import storage.ValueStorage
-import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -670,28 +669,28 @@ class TestBuilderTest {
     }
 
     @Test
-    fun errorInInitBeforeTheStepsAbortsTheTest() {
+    fun errorBeforeTheStepsAbortsTheTest() {
         withReporterConfig {
-            val error = assertFailsWith<InvocationTargetException> {
-                runInWorkerThread(InitErrorBeforeStepsScenario::class.java)
+            val error = assertFailsWith<IllegalStateException> {
+                runInWorkerThread(ErrorBeforeStepsScenario::class.java)
             }
             assertTrue(
-                error.cause is IllegalStateException,
-                "The error of init must leave the scenario: ${error.cause}"
+                error.message!!.contains("error before any step"),
+                "The error of execute must leave the scenario: ${error.message}"
             )
             assertTrue(RecordingReporter.forTest("TEST_INIT").closed, "The session of the reporters must be closed")
         }
     }
 
     @Test
-    fun errorInInitBetweenTheBlocksAbortsTheTest() {
+    fun errorBetweenTheBlocksAbortsTheTest() {
         withReporterConfig {
-            val error = assertFailsWith<InvocationTargetException> {
-                runInWorkerThread(InitErrorBetweenBlocksScenario::class.java)
+            val error = assertFailsWith<IllegalStateException> {
+                runInWorkerThread(ErrorBetweenBlocksScenario::class.java)
             }
             assertTrue(
-                error.cause is IllegalStateException,
-                "The error of init must leave the scenario: ${error.cause}"
+                error.message!!.contains("error between the blocks"),
+                "The error of execute must leave the scenario: ${error.message}"
             )
             val reporter = RecordingReporter.forTest("TEST_BETWEEN")
             assertEquals(listOf("TEST_BETWEEN.01"), reporter.paths())

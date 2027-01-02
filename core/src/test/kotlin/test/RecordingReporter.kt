@@ -20,6 +20,7 @@ import reporter.ReportReceiver
 import reporter.StepArtifact
 import reporter.StepFinishedEvent
 import reporter.StepStartedEvent
+import reporter.TestMetadata
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -78,6 +79,10 @@ class RecordingReporter : ReportReceiver {
     @Volatile
     var testName: String? = null
 
+    /** The metadata of the test as the receiver got it. */
+    @Volatile
+    var metadata: TestMetadata? = null
+
     @Volatile
     var closed: Boolean = false
 
@@ -85,6 +90,10 @@ class RecordingReporter : ReportReceiver {
         this.testId = testId
         this.testName = testName
         instances[testId] = this
+    }
+
+    override fun setTestMetadata(metadata: TestMetadata) {
+        this.metadata = metadata
     }
 
     override fun stepStarted(event: StepStartedEvent) {

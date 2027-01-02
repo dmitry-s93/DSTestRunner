@@ -144,11 +144,15 @@ class TestList : TestList {
 
 ### 3. Тест
 
-Класс теста наследует `test.TestBuilder`. Импорты действий и page objects ниже опущены:
+Класс теста наследует `test.TestBuilder`. Метаданные теста объявляются аннотациями, а сценарий пишется
+в `execute`. Импорты действий и page objects ниже опущены:
 
 ```kotlin
-class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
-    init {
+@TestCase(id = "TEST_01", name = "Login and logout")
+@TestSuite("Authentication", "User Login")
+@Allure(description = "User Login/Logout Direct Test", severity = SeverityLevel.BLOCKER)
+class LoginAndLogoutTest : TestBuilder() {
+    override fun execute() {
         before {
             step("01_before", openBrowser(loginPage))
             step("02_before", checkLoadPage(loginPage))
@@ -193,16 +197,34 @@ class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
 
 ## Написание тестов
 
-Тест наследует `test.TestBuilder` и получает идентификатор и имя:
+Тест наследует `test.TestBuilder`; метаданные теста объявляются аннотациями:
 
 ```kotlin
-class MyTest : TestBuilder("TEST_01", "My test")
+@TestCase(id = "TEST_01", name = "My test")
+@TestSuite("Section", "Subsection")
+@TestTags("smoke")
+@Allure(id = "101", description = "The description of the test")
+class MyTest : TestBuilder() {
+    override fun execute() {
+        // сценарий теста
+    }
+}
 ```
 
-Блок `init` теста содержит его части:
+- `@TestCase(id, name)` — обязательная, идентификатор и имя теста в отчётах; идентификатор должен быть
+  уникальным в пределах списка тестов;
+- `@TestSuite(levels...)` — путь разделов теста, не больше 10 уровней; репортёр может отобразить уровни на
+  иерархию своего отчёта, репортёр Allure читает первые три из них как `epic`, `feature` и `story`, когда
+  аннотация `@Allure` оставляет все три пустыми;
+- `@TestTags(values...)` — теги теста, пробелы по краям обрезаются, дубликаты удаляются;
+- `@Allure(...)` — метаданные отчёта Allure: `id`, `epic`, `feature`, `story`, `description`, `severity`,
+  `tmsLink`, `issue` и ссылки;
+- `@DisabledTest(reason = "...")` — тест не запускается, причина печатается в списке отключённых тестов.
+
+Метод `execute` теста содержит его части:
 
 - `before { }` — подготовительные шаги, они выполняются перед основными шагами;
-- шаги теста — основные шаги, они вызываются прямо в `init`;
+- шаги теста — основные шаги, они вызываются прямо в `execute`;
 - `after { }` — завершающие шаги, они выполняются после основных шагов;
 - `step("<step_id>", <action>)` — шаг с действием, действие — это вызов функции, например
   `click(element)`, `setPage(page)`, `checkLoadPage(page)`;
@@ -213,6 +235,10 @@ class MyTest : TestBuilder("TEST_01", "My test")
   неуспешно;
 - `step("<step_id>", <action>, optional = true)` и `step("<step_id>", "<name>", optional = true) { }` —
   опциональный шаг, неуспех опционального шага не останавливает тест.
+
+Шаги разрешены только в `execute`: вызов `step`, `before` или `after` вне его, в том числе из хелпера,
+вызванного в `init`, завершается с `IllegalStateException`, в сообщении которой названо
+`override fun execute()`.
 
 Идентификаторы шагов образуют путь шага в отчёте, например `TEST_01.01.02`.
 
@@ -253,12 +279,22 @@ class LoginPage(pageData: PageData) : Page(pageData) {
 | `-configuration` | Имя файла конфигурации, ресурс в classpath | `configuration.json` |
 | `-threads` | Число одновременно выполняемых тестов, переопределяет `Main.threads` | `Main.threads` |
 | `-tests` | Разделённые запятыми простые имена классов тестов для запуска | все тесты списка тестов |
+| `-tags` | Разделённые запятыми теги, тест выбирается, когда у него есть хотя бы один из них; регистр не учитывается | все тесты |
+| `-suite` | Разделённые запятыми пути сьюта, уровни разделяются `/`, тест выбирается, когда его уровни начинаются с пути; регистр учитывается | все тесты |
+| `-id` | Разделённые запятыми идентификаторы тестов, тест выбирается при точном совпадении идентификатора | все тесты |
 
 Примечания:
 
 - `-tests` сопоставляется с простыми именами классов тестов (`LoginAndLogoutTest`, а не полное имя
   класса); имена, не совпавшие ни с одним тестом списка тестов, пропускаются, поэтому запуск может начаться
-  с меньшим числом тестов или без тестов вообще — проверьте строку `Number of tests to run` в логе;
+  с меньшим числом тестов или без тестов вообще — проверьте строку `Tests to run` в логе;
+- значения одного аргумента объединяются по «ИЛИ», разные аргументы — по «И»: `-tags=smoke -suite=A/B`
+  выбирает тесты с тегом `smoke`, чей сьют начинается с `A/B`;
+- список обрабатывается в фиксированном порядке: сначала валидируются метаданные всего списка тестов, затем
+  аргумент `-tests` выбирает классы, затем фильтры по метаданным выбирают классы, затем отделяются тесты с
+  `@DisabledTest`; класс, который запуск не стартует, не создаётся;
+- тест с `@DisabledTest` не запускается, в лог печатаются список отключённых тестов с причинами и сводка
+  `Tests to run: <X> (total: <T>, filtered out: <Y>, disabled: <Z>)`;
 - каждый тест выполняется в отдельном потоке со своей сессией репортёров и своим хранилищем значений, а
   сессия драйвера создаётся через `openBrowser` / `openApp` внутри этого потока, поэтому число потоков
   ограничено числом браузеров или устройств, доступных на серверах Selenium и Appium;
@@ -326,7 +362,7 @@ class LoginPage(pageData: PageData) : Page(pageData) {
 | [docs/ru/actions.md](docs/ru/actions.md) | Список всех доступных действий и поддерживаемые платформы |
 | [docs/ru/actions/](docs/ru/actions/) | Страница для каждого действия: сигнатура, параметры и примеры использования |
 | [docs/ru/screenshots.md](docs/ru/screenshots.md) | Скриншоты и сравнение: эталонное и актуальное изображения, различия, игнорируемые области, длинные скриншоты |
-| [docs/ru/reporter_usage.md](docs/ru/reporter_usage.md) | Репортёры Allure, CSV и Database, Allure DSL, формат скриншота ошибки, сравнение репортёров |
+| [docs/ru/reporter_usage.md](docs/ru/reporter_usage.md) | Репортёры Allure, CSV и Database, метаданные Allure, формат скриншота ошибки, сравнение репортёров |
 | [docs/ru/troubleshooting.md](docs/ru/troubleshooting.md) | Сообщения раннера и что с ними делать |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Как собирать проект, структура кода, как добавить действие или параметр |
 

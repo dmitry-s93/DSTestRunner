@@ -142,11 +142,15 @@ class TestList : TestList {
 
 ### 3. A test
 
-A test class extends `test.TestBuilder`. Imports of the actions and page objects are omitted below:
+A test class extends `test.TestBuilder`. The metadata of the test is declared by annotations, and the
+scenario is written in `execute`. Imports of the actions and page objects are omitted below:
 
 ```kotlin
-class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
-    init {
+@TestCase(id = "TEST_01", name = "Login and logout")
+@TestSuite("Authentication", "User Login")
+@Allure(description = "User Login/Logout Direct Test", severity = SeverityLevel.BLOCKER)
+class LoginAndLogoutTest : TestBuilder() {
+    override fun execute() {
         before {
             step("01_before", openBrowser(loginPage))
             step("02_before", checkLoadPage(loginPage))
@@ -191,16 +195,35 @@ Reporters and their settings: [docs/en/reporter_usage.md](docs/en/reporter_usage
 
 ## Writing tests
 
-A test extends `test.TestBuilder` and gets an identifier and a name:
+A test extends `test.TestBuilder`; the metadata of the test is declared by annotations:
 
 ```kotlin
-class MyTest : TestBuilder("TEST_01", "My test")
+@TestCase(id = "TEST_01", name = "My test")
+@TestSuite("Section", "Subsection")
+@TestTags("smoke")
+@Allure(id = "101", description = "The description of the test")
+class MyTest : TestBuilder() {
+    override fun execute() {
+        // the scenario of the test
+    }
+}
 ```
 
-The `init` block of the test contains the parts of the test:
+- `@TestCase(id, name)` — required, the identifier and the name of the test in the reports; the identifier
+  must be unique within the list of the tests;
+- `@TestSuite(levels...)` — the path of the sections of the test, at most 10 levels; a reporter may map the
+  levels to the hierarchy of its report, the Allure reporter reads the first three of them as `epic`,
+  `feature` and `story` when `@Allure` leaves all three empty;
+- `@TestTags(values...)` — the tags of the test, the values are trimmed and the duplicates are dropped;
+- `@Allure(...)` — the metadata of the Allure report: `id`, `epic`, `feature`, `story`, `description`,
+  `severity`, `tmsLink`, `issue` and the links;
+- `@DisabledTest(reason = "...")` — the test is not started, the reason is printed in the list of the
+  disabled tests.
+
+The `execute` method of the test contains the parts of the test:
 
 - `before { }` — preparation steps, they are executed before the main steps;
-- the steps of the test — the main steps, they are called directly in `init`;
+- the steps of the test — the main steps, they are called directly in `execute`;
 - `after { }` — completion steps, they are executed after the main steps;
 - `step("<step_id>", <action>)` — a step with an action, the action is a function call such as
   `click(element)`, `setPage(page)`, `checkLoadPage(page)`;
@@ -211,6 +234,9 @@ The `init` block of the test contains the parts of the test:
   failed;
 - `step("<step_id>", <action>, optional = true)` and `step("<step_id>", "<name>", optional = true) { }` —
   an optional step, the failure of an optional step does not stop the test.
+
+The steps are allowed in `execute` only: a call of `step`, `before` or `after` outside it, including a helper
+called in `init`, fails with `IllegalStateException` that names `override fun execute()`.
 
 Step identifiers form the step path in the report, for example `TEST_01.01.02`.
 
@@ -251,12 +277,22 @@ Available arguments (all of them are optional):
 | `-configuration` | Name of the configuration file, a resource on the classpath | `configuration.json` |
 | `-threads` | Number of tests running simultaneously, overrides `Main.threads` | `Main.threads` |
 | `-tests` | Comma separated simple class names of the tests to run | all tests of the test list |
+| `-tags` | Comma separated tags, a test is selected when it has at least one of them; the case is ignored | all tests |
+| `-suite` | Comma separated paths of the suite, the levels are separated by `/`, a test is selected when its levels start with the path; the case matters | all tests |
+| `-id` | Comma separated identifiers of the tests, a test is selected when its identifier matches exactly | all tests |
 
 Notes:
 
 - `-tests` matches the simple class names of the tests (`LoginAndLogoutTest`, not the full class name);
   names that do not match any test of the test list are skipped, so a run may start with fewer tests or
-  without tests at all — check the `Number of tests to run` line in the log;
+  without tests at all — check the `Tests to run` line in the log;
+- the values of one argument are joined by OR, different arguments are joined by AND: `-tags=smoke -suite=A/B`
+  selects the tests with the tag `smoke` whose suite starts with `A/B`;
+- the tests are processed in a fixed order: the metadata of the whole test list is validated, then the
+  `-tests` argument selects the classes, then the metadata filters select the classes, then the tests with
+  `@DisabledTest` are separated; a class that the run does not start is never created;
+- a test with `@DisabledTest` is not started, the log prints the list of the disabled tests with their
+  reasons and the summary `Tests to run: <X> (total: <T>, filtered out: <Y>, disabled: <Z>)`;
 - every test runs in a separate thread with its own reporter session and its own value storage, and the
   driver session is created by `openBrowser` / `openApp` inside that thread, so the number of threads is
   limited by the number of browsers or devices available in the Selenium and Appium servers;
@@ -324,7 +360,7 @@ Comparison screenshots are always saved as PNG files. The `Screenshot` parameter
 | [docs/en/actions.md](docs/en/actions.md) | List of all available actions and the supported platforms |
 | [docs/en/actions/](docs/en/actions/) | A page for every action: signature, parameters and usage examples |
 | [docs/en/screenshots.md](docs/en/screenshots.md) | Screenshots and the comparison: baseline, actual and diff images, ignored areas, long screenshots |
-| [docs/en/reporter_usage.md](docs/en/reporter_usage.md) | Allure, CSV and Database reporters, Allure DSL, error screenshot format, comparison of the reporters |
+| [docs/en/reporter_usage.md](docs/en/reporter_usage.md) | Allure, CSV and Database reporters, Allure metadata, error screenshot format, comparison of the reporters |
 | [docs/en/troubleshooting.md](docs/en/troubleshooting.md) | The messages of the runner and what to do about them |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build the project, the structure of the code, how to add an action or a parameter |
 

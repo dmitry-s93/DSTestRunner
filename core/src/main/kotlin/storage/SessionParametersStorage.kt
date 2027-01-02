@@ -17,7 +17,14 @@ package storage
 
 class SessionParametersStorage {
     companion object {
+        /** The number of the threads of the run: the size of the pool of the workers. */
         var threadCount: Int = 0
+
+        /**
+         * The number of the tests that start in the run: the tests left after the argument `-tests`,
+         * the filters by the metadata and the disabled tests are taken apart. The reports use it as
+         * the number of the tests of the run, so a test that does not start is not counted.
+         */
         var testCount: Int = 0
     }
 }
