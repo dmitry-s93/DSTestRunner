@@ -79,7 +79,7 @@ step("01", checkLoadPage(mainPage) {
 | Актуальное | `<actualScreenshotDir>/<sessionId>/<testId>/<parentId>_<stepId>.png` | Каждый шаг со скриншотом |
 | С различиями | `<actualScreenshotDir>/<sessionId>/<testId>/<parentId>_<stepId>_marked.png` | Когда различие больше `allowableDifference` |
 
-- `<testId>` — идентификатор теста из `TestBuilder("<id>", "<name>")`;
+- `<testId>` — идентификатор теста из `@TestCase(id = "<id>", name = "<name>")`;
 - `<parentId>` — путь родительских шагов, в котором точки заменены на подчёркивания: шаг `02` шага `01`
   теста `TEST_01` даёт `TEST_01_01_02.png`;
 - `<sessionId>` — метка времени запуска, поэтому актуальные изображения разных запусков не перезаписывают

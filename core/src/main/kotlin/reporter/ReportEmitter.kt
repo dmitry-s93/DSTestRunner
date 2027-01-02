@@ -39,6 +39,19 @@ object ReportEmitter {
         }
     }
 
+    /**
+     * Sends the metadata of the test to the receivers of the session.
+     *
+     * The metadata is delivered to every receiver of the session by the same rule as the events of
+     * the steps: a failure of one receiver is isolated, so the other receivers still get the
+     * metadata and the test goes on.
+     */
+    fun setTestMetadata(metadata: TestMetadata) {
+        deliver("the metadata of the test '${metadata.id}'") { receiver ->
+            receiver.setTestMetadata(metadata)
+        }
+    }
+
     /** Sends the event of the start of a step to the receivers of the session. */
     fun stepStarted(id: String, parentId: String, name: String, startTime: Long, isContainer: Boolean) {
         val event = StepStartedEvent(id, parentId, name, startTime, isContainer)

@@ -31,6 +31,16 @@ interface ReportReceiver {
     fun setTestInfo(testId: String, testName: String)
 
     /**
+     * Receives the metadata of the test that is about to run: its identity, the path of its suite,
+     * its tags and its class.
+     *
+     * A receiver is not obliged to react to the metadata: the default implementation does nothing.
+     * The class of the test comes with the metadata, so a receiver that maps the test to its own
+     * system of the reports reads the annotations of that system itself.
+     */
+    fun setTestMetadata(metadata: TestMetadata) {}
+
+    /**
      * Receives the event of the start of a step.
      *
      * A receiver is not obliged to react to this event: the default implementation does nothing.

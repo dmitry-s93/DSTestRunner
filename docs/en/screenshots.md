@@ -79,7 +79,7 @@ Notes:
 | Actual | `<actualScreenshotDir>/<sessionId>/<testId>/<parentId>_<stepId>.png` | Every step with a screenshot |
 | Diff | `<actualScreenshotDir>/<sessionId>/<testId>/<parentId>_<stepId>_marked.png` | When the difference is larger than `allowableDifference` |
 
-- `<testId>` is the identifier of the test from `TestBuilder("<id>", "<name>")`;
+- `<testId>` is the identifier of the test from `@TestCase(id = "<id>", name = "<name>")`;
 - `<parentId>` is the path of the parent steps with the dots replaced with underscores: the step `02` of the
   step `01` of the test `TEST_01` gives `TEST_01_01_02.png`;
 - `<sessionId>` is the timestamp of the run, so the actual images of different runs do not overwrite each

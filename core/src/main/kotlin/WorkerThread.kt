@@ -16,6 +16,7 @@
 import logger.Logger
 import reporter.ReporterSession
 import storage.ValueStorage
+import test.TestBuilder
 
 
 class WorkerThread(private val testClassName: String) : Runnable {
@@ -23,7 +24,8 @@ class WorkerThread(private val testClassName: String) : Runnable {
         Logger.info("Test started: $testClassName")
         ReporterSession.createSession()
         try {
-            Class.forName(testClassName).getDeclaredConstructor().newInstance()
+            val test = Class.forName(testClassName).getDeclaredConstructor().newInstance() as TestBuilder
+            test.run()
         } finally {
             ReporterSession.closeSession()
             ValueStorage.clear()

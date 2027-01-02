@@ -1,0 +1,10 @@
+{
+  "Main": {
+    "name": "SuiteSummary",
+    "threads": 1,
+    "driverImpl": "driver.stub.StubDriver",
+    "reporterImpl": [],
+    "testSource": "test.SuiteSummaryTestList",
+    "consoleLogLevel": "INFO"
+  }
+}

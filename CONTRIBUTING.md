@@ -61,9 +61,9 @@ The distribution of the framework is built by the `application` plugin of the `c
 | `config.reporter` | The configuration of the reporters |
 | `driver` | The `Driver` interface, the session of the driver, a driver for every platform |
 | `logger` | The console logger of the framework and of the steps |
-| `reporter` | The `Reporter` interface and the reporters |
+| `reporter` | The `ReportReceiver` contract, the emitter of the events and the reporters |
 | `storage` | The test storage, the current page, the parameters of the session |
-| `test` | `TestBuilder`, `TestList`, the pages and the elements |
+| `test` | `TestBuilder` with `execute()`, the metadata annotations (`@TestCase`, `@TestSuite`, `@TestTags`, `@DisabledTest`), `TestList`, the pages and the elements |
 | `utils` | The images, the resources, the strings |
 
 The rules of the layers:
@@ -73,8 +73,8 @@ The rules of the layers:
   configuration classes;
 - a driver implements `Driver` and does not know about the actions, the reporters or the configuration of the
   tests, it reads only the configuration of the driver and the screenshot settings;
-- a reporter implements `Reporter` and receives the steps from `ReporterHelper`; it does not call the
-  actions or the driver;
+- a reporter implements `ReportReceiver` and receives the metadata of the test and the events of the
+  steps from `ReportEmitter`; it does not call the actions or the driver;
 - the configuration classes read their block of the file in `load` and do their side effects in `prepare`,
   the phase that runs after the parameters of the run are known.
 

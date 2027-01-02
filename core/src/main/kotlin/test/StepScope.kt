@@ -16,7 +16,6 @@
 package test
 
 import action.ActionData
-import reporter.allure.AllureReporter
 
 /**
  * The scope of the body of a step: the receiver of the lambda of a composite step.
@@ -57,17 +56,4 @@ interface StepScope {
 
     /** Runs the completion block of the current level. */
     fun after(function: HookScope.() -> Unit)
-
-    /**
-     * Sets the metadata of the report of the test.
-     *
-     * The metadata belongs to the test, so the call is allowed at the level of the test only: the
-     * declaration is deprecated with [DeprecationLevel.ERROR], so the call does not compile inside
-     * a step or a hook.
-     */
-    @Deprecated(
-        "The metadata of the report is set at the level of the test, not inside a step or a hook",
-        level = DeprecationLevel.ERROR
-    )
-    fun allure(function: AllureReporter.() -> Unit)
 }

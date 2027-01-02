@@ -23,8 +23,7 @@ import config.ComparisonSettingsProvider
 import config.Localization
 import logger.TestLogger
 import reporter.ReportEmitter
-import reporter.allure.AllureReporter
-import reporter.allure.allure as allureReport
+import reporter.TestMetadata
 import test.error.TestFailedError
 import utils.ImageComparisonSettings
 import utils.ScreenshotVerifier
@@ -33,6 +32,34 @@ import utils.StepScreenshotData
 
 /**
  * The base class of a test: describes the scenario of the test with steps and blocks.
+ *
+ * The lifecycle of a test is two phases. The object is created with the no-argument constructor and
+ * does nothing by itself: the metadata of the test comes from the annotations of its class, and the
+ * scenario is written in [execute]. The test is started by [run], which the worker of the run calls
+ * once the session of the receivers of the reports is created.
+ *
+ * [run] does the following, in this order:
+ *
+ * 1. resets the state of the instance, so the same object can run again: the stack of the contexts
+ *    and the accumulated statuses of the previous attempt are dropped;
+ * 2. reads the metadata of the test: the annotations [TestCase], [TestSuite] and [TestTags] of the
+ *    class of the test, or the metadata the internal seam of the test stand of the framework gives;
+ *    a test that has neither fails with [IllegalStateException];
+ * 3. sends the identity of the test to the receivers of the reports: `setTestInfo` and
+ *    `setTestMetadata` of [ReportEmitter];
+ * 4. calls [execute] and handles the errors of the steps of the test: a failed required step of the
+ *    top level stops the rest of the scenario and does not leave the test, an error of the code of
+ *    the test outside a step leaves [run] to its caller.
+ *
+ * One attempt is one session of the receivers: the session is created and closed by the worker of
+ * the run ([ReporterSession]), and a receiver that records the test when it gets the identity of the
+ * test (`setTestInfo`) must not get a second identity in the same session. A retry is a second call
+ * of [run] on the same object in a new session, not a new object built by reflection.
+ *
+ * The steps are allowed only while [run] is executing [execute]: a call of `step`, `before` or
+ * `after` before the start of [run] and after its end fails with [IllegalStateException] that names
+ * [execute]. The check covers the helpers of the tests too, because a helper comes to the same
+ * methods.
  *
  * The state of the steps is kept in a stack of contexts, one context per level of nesting: the
  * context of the test itself is at the bottom, the context of a composite step is pushed while the
@@ -51,39 +78,108 @@ import utils.StepScreenshotData
  * not caught and abort the test. The code of a test that runs outside the steps, including the code
  * of the blocks of the test itself, is not guarded either.
  */
-open class TestBuilder(id: String, name: String) : StepScope, HookScope {
-    private val testId: String
-    private val testName: String
+abstract class TestBuilder() : StepScope, HookScope {
+    /**
+     * The metadata of the test that the test stand of the framework passes instead of the
+     * annotations: the seam is internal to the module, so the tests of the modules of the tests
+     * declare their metadata with the annotations only.
+     */
+    private var seamMetadata: TestMetadata? = null
+
+    /** The identifier of the test, taken from the metadata when [run] starts. */
+    private var testId: String = ""
+
+    /** True while [run] is executing [execute]: only then the steps are allowed. */
+    private var scenarioRunning: Boolean = false
 
     /** The contexts of the levels of nesting; the context of the test is the first one. */
     private val stepContexts: ArrayDeque<StepContext> = ArrayDeque()
 
-    init {
-        testId = id
-        testName = name
+    /**
+     * Creates a test whose metadata is given by the test stand of the framework instead of the
+     * annotations of the class of the test.
+     */
+    internal constructor(metadata: TestMetadata) : this() {
+        seamMetadata = metadata
+    }
+
+    /**
+     * The scenario of the test: the steps, the blocks and the hooks of the test are written here.
+     *
+     * The method is called by [run] once the metadata of the test is sent to the receivers of the
+     * reports. The steps of the scenario are allowed only inside it.
+     */
+    abstract fun execute()
+
+    /**
+     * Runs the test: resets the state, reads the metadata, sends it to the receivers of the reports
+     * and calls [execute].
+     *
+     * The state of the instance is reset at the start of every call, so the same object runs again
+     * with the same result: the retry of a test is a second call of [run] in a new session of the
+     * receivers of the reports.
+     *
+     * Throws [IllegalStateException] when the class of the test has neither [TestCase] nor the
+     * metadata of the internal seam: the test has no identity to report.
+     */
+    fun run() {
+        resetState()
+        val metadata = resolveMetadata()
+        testId = metadata.id
         pushContext(StepContext(path = testId))
-        ReportEmitter.setTestInfo(testId, testName)
+        ReportEmitter.setTestInfo(metadata.id, metadata.name)
+        ReportEmitter.setTestMetadata(metadata)
+        scenarioRunning = true
+        try {
+            execute()
+        } finally {
+            scenarioRunning = false
+        }
+    }
+
+    /** Drops the state of the previous attempt of the test, so [run] can be called again. */
+    private fun resetState() {
+        stepContexts.clear()
+        testId = ""
+        scenarioRunning = false
+    }
+
+    /**
+     * Returns the metadata of the test: the metadata of the internal seam when the test stand of
+     * the framework gave it, otherwise the annotations of the class of the test.
+     */
+    private fun resolveMetadata(): TestMetadata {
+        seamMetadata?.let { return it }
+        return TestAnnotations.metadata(this::class)
+            ?: throw IllegalStateException(
+                "The test ${this::class.qualifiedName} has no metadata: " +
+                    "annotate the class with @TestCase(id, name)"
+            )
+    }
+
+    /**
+     * Throws [IllegalStateException] when a step is called outside the phase of the execution of
+     * the scenario: the steps belong to [execute] only.
+     */
+    private fun ensureScenarioRunning() {
+        if (scenarioRunning)
+            return
+        throw IllegalStateException(
+            "Steps are not allowed outside the execution of the test: " +
+                "override fun execute() and call step/before/after there"
+        )
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun before(function: HookScope.() -> Unit) {
+        ensureScenarioRunning()
         runHook(StepHook.BEFORE) { function(this) }
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
     override fun after(function: HookScope.() -> Unit) {
+        ensureScenarioRunning()
         runHook(StepHook.AFTER) { function(this) }
-    }
-
-    /**
-     * Sets the metadata of the report of the test.
-     *
-     * The declaration of the scope forbids the call inside a step or a hook; the override of the
-     * test itself is the allowed place of the call.
-     */
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun allure(function: AllureReporter.() -> Unit) {
-        allureReport(function)
     }
 
     private fun runHook(hook: StepHook, function: () -> Unit) {
@@ -136,6 +232,7 @@ open class TestBuilder(id: String, name: String) : StepScope, HookScope {
      * The name is not kept anywhere after the step, so the next step takes its own name.
      */
     override fun step(id: String, actionData: ActionData, name: String, optional: Boolean) {
+        ensureScenarioRunning()
         val context = currentContext
         if (isScenarioFinished(context))
             return
@@ -201,6 +298,7 @@ open class TestBuilder(id: String, name: String) : StepScope, HookScope {
     }
 
     override fun step(id: String, name: String, optional: Boolean, function: StepScope.() -> Unit) {
+        ensureScenarioRunning()
         val parent = currentContext
         if (isScenarioFinished(parent))
             return
@@ -292,7 +390,7 @@ open class TestBuilder(id: String, name: String) : StepScope, HookScope {
      * Stops the steps of the level that owns the failed step.
      *
      * A step that is called outside a block does not throw: the scenario of a test is written in
-     * `init` and the body of a composite step is written in the same way, so the error of such a
+     * `execute` and the body of a composite step is written in the same way, so the error of such a
      * step is handled by the step itself and does not abort the test. The rest of the steps of the
      * level is not executed, the blocks `before` and `after` of the level still run.
      */
@@ -328,21 +426,5 @@ open class TestBuilder(id: String, name: String) : StepScope, HookScope {
 
     private fun popContext() {
         stepContexts.removeLast()
-    }
-
-    @Deprecated(
-        "Steps are not allowed in the block of allure",
-        level = DeprecationLevel.ERROR
-    )
-    fun AllureReporter.step(id: String, name: String, optional: Boolean = false, function: StepScope.() -> Unit) {
-        throw UnsupportedOperationException("A step is not allowed in the block of allure")
-    }
-
-    @Deprecated(
-        "Steps are not allowed in the block of allure",
-        level = DeprecationLevel.ERROR
-    )
-    fun AllureReporter.step(id: String, actionData: ActionData, name: String = "", optional: Boolean = false) {
-        throw UnsupportedOperationException("A step is not allowed in the block of allure")
     }
 }

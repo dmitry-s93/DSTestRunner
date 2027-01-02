@@ -331,6 +331,51 @@ class ReporterContractTest {
     }
 
     @Test
+    fun metadataReachesEveryReceiverAndItsListsAreReadOnly() {
+        withReceivers(RecordingReceiver::class.java.name) {
+            ReportEmitter.setTestMetadata(
+                TestMetadata("TEST_META", "Test", listOf("A"), listOf("smoke"), RecordingReceiver::class)
+            )
+        }
+
+        val observer = Recorded.receiversOf(RecordingReceiver::class.java).single()
+        val metadata = assertNotNull(observer.metadata, "The receiver must get the metadata")
+        assertEquals("TEST_META", metadata.id)
+        assertEquals(listOf("A"), metadata.suite)
+        assertEquals(listOf("smoke"), metadata.tags)
+        assertEquals(RecordingReceiver::class, metadata.testClass)
+        assertFailsWith<UnsupportedOperationException> {
+            @Suppress("UNCHECKED_CAST")
+            (metadata.suite as MutableList<String>).add("injected")
+        }
+    }
+
+    @Test
+    fun failureOfOneReceiverInSetTestMetadataDoesNotStopTheTest() {
+        withReceivers(FailingMetadataReceiver::class.java.name, RecordingReceiver::class.java.name) {
+            ReportEmitter.setTestMetadata(
+                TestMetadata("TEST_META_FAIL", "Test", emptyList(), emptyList(), RecordingReceiver::class)
+            )
+            ReportEmitter.stepFinished(
+                "01",
+                "TEST_META_FAIL",
+                "Step",
+                hashMapOf(),
+                ActionResult(ActionStatus.PASSED),
+                null,
+                1000L,
+                2000L
+            )
+        }
+
+        val failing = Recorded.receiversOf(FailingMetadataReceiver::class.java).single()
+        val observer = Recorded.receiversOf(RecordingReceiver::class.java).single()
+        assertEquals("TEST_META_FAIL", assertNotNull(observer.metadata).id)
+        assertEquals(listOf("finish:TEST_META_FAIL.01"), observer.events)
+        assertEquals(1, failing.setTestMetadataCalls)
+    }
+
+    @Test
     fun failureOfReceiverOnStartDoesNotPreventTheFinish() {
         withReceivers(FailingReceiver::class.java.name, RecordingReceiver::class.java.name) {
             ReportEmitter.stepStarted("01", "TEST_START_FAIL", "Step", 1000L, isContainer = false)
@@ -656,6 +701,9 @@ class ReporterContractTest {
         var testName: String? = null
 
         @Volatile
+        var metadata: TestMetadata? = null
+
+        @Volatile
         var closed: Boolean = false
 
         init {
@@ -665,6 +713,10 @@ class ReporterContractTest {
         override fun setTestInfo(testId: String, testName: String) {
             this.testId = testId
             this.testName = testName
+        }
+
+        override fun setTestMetadata(metadata: TestMetadata) {
+            this.metadata = metadata
         }
 
         override fun stepStarted(event: StepStartedEvent) {
@@ -703,6 +755,27 @@ class ReporterContractTest {
                 rejected = true
             }
         }
+
+        override fun quit() = Unit
+    }
+
+    /** A receiver that fails when it gets the metadata of the test. */
+    class FailingMetadataReceiver : ReportReceiver {
+        @Volatile
+        var setTestMetadataCalls: Int = 0
+
+        init {
+            Recorded.add(this)
+        }
+
+        override fun setTestInfo(testId: String, testName: String) = Unit
+
+        override fun setTestMetadata(metadata: TestMetadata) {
+            setTestMetadataCalls++
+            throw IllegalStateException("the receiver fails in setTestMetadata")
+        }
+
+        override fun stepFinished(event: StepFinishedEvent) = Unit
 
         override fun quit() = Unit
     }

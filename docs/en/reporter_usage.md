@@ -44,7 +44,8 @@ single name or a list of names:
   state;
 - the block of a reporter in the configuration (`AllureReporter`, `CsvReporter`, `DatabaseReporter`) is
   read only when the class of the reporter is listed in `Main.reporterImpl`;
-- a reporter receives the identifier and the name of the test (`TestBuilder("<id>", "<name>")`), then every
+- a reporter receives the identifier and the name of the test (`@TestCase(id = "<id>", name = "<name>")`),
+  its metadata (`setTestMetadata`), then every
   step with its parameters, result, comparison images and times, and is finished when the test ends;
 - a reporter receives the events of the start and of the finish of a step. The start event carries the
   identifier of the step, the path of its container, the name of the step, the time it started and whether
@@ -92,7 +93,7 @@ Notes:
 - the report is viewed with the Allure command line:
   `allure serve example-web-tests/build/allure-results`;
 - the labels `thread`, `framework` (`DSTestRunner`) and `language` (`kotlin`) are added to every test, the
-  other labels and links are set by the test itself, see [Allure DSL](#allure-dsl);
+  other labels and links are set by the test itself, see [Allure metadata](#allure-metadata);
 - the status of the test is the worst status of its steps: `failed` is worse than `broken`, `broken` is
   worse than `passed`;
 - a step with a screenshot comparison has the attachments `Actual screenshot`, `Baseline screenshot` and
@@ -100,47 +101,67 @@ Notes:
 - a duplicate step identifier in one test is written with the warning `Duplicate step ID` in the log, the
   last step with the identifier wins.
 
-### Allure DSL
+### Allure metadata
 
-The `allure { }` block of a test sets the labels, the description and the links of the Allure report:
+The metadata of the Allure report of a test is set by the annotation `@Allure` of the class:
 
 ```kotlin
+import reporter.allure.Allure
+import reporter.allure.AllureLink
 import reporter.allure.SeverityLevel
-import reporter.allure.allure
 
-class LoginAndLogoutTest : TestBuilder("TEST_01", "Login and logout") {
-    init {
-        allure {
-            epic("Authentication")
-            feature("User Login")
-            story("Login and logout")
-            description("User Login/Logout Direct Test")
-            severity(SeverityLevel.BLOCKER)
-            tmsLink("TEST-1234")
-            issue("BUG-42")
-            link("Documentation", "https://example.com/docs", "custom")
-        }
+@TestCase(id = "TEST_01", name = "Login and logout")
+@TestSuite("Authentication", "User Login", "Login and logout")
+@Allure(
+    id = "101",
+    description = "User Login/Logout Direct Test",
+    severity = SeverityLevel.BLOCKER,
+    tmsLink = "TEST-1234",
+    issue = "BUG-42",
+    link = [AllureLink("Documentation", "https://example.com/docs", "custom")]
+)
+class LoginAndLogoutTest : TestBuilder() {
+    override fun execute() {
         // ...
     }
 }
 ```
 
-| Function | Description |
-|----------|-------------|
-| `epic(name)`, `feature(name)`, `story(name)` | Sets the labels `epic`, `feature` and `story` |
-| `severity(severity)` | Sets the label `severity`: `SeverityLevel.BLOCKER`, `CRITICAL`, `NORMAL`, `MINOR` or `TRIVIAL` |
-| `description(text)` | Sets the description of the test |
-| `link(name, url, type)` | Adds a link with the name, the URL and the type; the type is `custom` by default |
-| `tmsLink(value)` | Adds a link of the type `tms` with the value as the name |
-| `issue(value)` | Adds a link of the type `issue` with the value as the name |
-| `allureId(value)` | Sets the label `AS_ID` with the value |
+| Parameter | Description |
+|-----------|-------------|
+| `id` | Sets the label `AS_ID` with the value |
+| `epic`, `feature`, `story` | Sets the labels `epic`, `feature` and `story`; empty by default |
+| `severity` | Sets the label `severity`: `SeverityLevel.BLOCKER`, `CRITICAL`, `NORMAL`, `MINOR` or `TRIVIAL`; `NORMAL` by default |
+| `description` | Sets the description of the test |
+| `link` | Adds a link with the name, the URL and the type; the type is `custom` by default |
+| `tmsLink` | Adds a link of the type `tms` with the value as the name |
+| `issue` | Adds a link of the type `issue` with the value as the name |
 
 Notes:
 
-- the block works only when the Allure reporter is enabled: when it is not in `Main.reporterImpl` the block
-  does nothing;
-- the block is executed in the constructor of the test, before the steps are run, so it is usually the
-  first block of the test.
+- an empty value of a parameter means "not set": an empty string gives neither a label nor a link;
+- the annotation is read only when the Allure reporter is enabled: when it is not in `Main.reporterImpl` the
+  annotation is ignored;
+- the annotation is read before the steps are run, so it is the only place of the metadata of the report.
+
+#### The levels of the hierarchy and the suite of the test
+
+The labels `epic`, `feature` and `story` are taken from the levels of the suite of the test
+(`@TestSuite`) when all three parameters of `@Allure` are empty:
+
+```kotlin
+@TestSuite("Authentication", "User Login", "Login and logout")
+@Allure(description = "User Login/Logout Direct Test")
+class LoginAndLogoutTest : TestBuilder()
+```
+
+gives the labels `epic=Authentication`, `feature=User Login` and `story=Login and logout`.
+
+The two sources are never merged: if at least one of `epic`, `feature` and `story` is set in `@Allure`, the
+levels of the suite are not used for the labels at all, the labels are exactly the values written in the
+annotation. A level that stays empty adds no label, so a suite of two levels gives the labels `epic` and
+`feature` and no `story`, and a test without `@TestSuite` and with an empty `@Allure` has none of the three
+labels.
 
 ## CSV Reporter
 

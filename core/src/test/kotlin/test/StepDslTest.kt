@@ -16,7 +16,7 @@
 package test
 
 import action.ActionStatus
-import reporter.allure.AllureReporter
+import reporter.TestMetadata
 import storage.ValueStorage
 import kotlin.reflect.KFunction
 import kotlin.reflect.full.declaredFunctions
@@ -24,6 +24,7 @@ import kotlin.reflect.full.findAnnotation
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -228,7 +229,7 @@ class StepDslTest {
     @Test
     fun receiverOfTheLambdaOfAStepIsTheTestItself() {
         val reporter = withReporter {
-            ReceiverTestBuilder("TEST_RECEIVER_STEP") {
+            val test = ReceiverTestBuilder("TEST_RECEIVER_STEP") {
                 step("01", "Block") {
                     if (this === this@ReceiverTestBuilder)
                         step("01", passed("The receiver is the test"))
@@ -242,6 +243,7 @@ class StepDslTest {
                         step("01_after", passed("The receiver of after is the test"))
                 }
             }
+            test.run()
             RecordingReporter.forTest("TEST_RECEIVER_STEP")
         }
 
@@ -305,35 +307,144 @@ class StepDslTest {
     }
 
     @Test
-    fun allureIsForbiddenInsideAStepOrAHookByTheStepScope() {
-        assertForbidden(StepScope::class.declaredFunctions, "allure")
-    }
-
-    @Test
-    fun stepsAreForbiddenInsideTheBlockOfAllure() {
-        val stepFunctions = TestBuilder::class.declaredFunctions.filter { it.name == "step" }
-        val allureSteps = stepFunctions.filter { function ->
-            function.parameters.any { it.type.classifier == AllureReporter::class }
-        }
-        assertEquals(2, allureSteps.size, "The block of allure must forbid both forms of step: $stepFunctions")
-        allureSteps.forEach { function ->
-            val annotation = assertNotNull(
-                function.findAnnotation<Deprecated>(),
-                "The step of the block of allure must be deprecated: $function"
-            )
-            assertEquals(DeprecationLevel.ERROR, annotation.level, "The step must not compile: $function")
-            assertTrue(annotation.message.isNotBlank(), "The message must name the reason: $function")
-        }
-    }
-
-    @Test
     fun membersOfTheTestAreReachableInsideTheLambdas() {
         val reporter = withReporter {
-            MembersTestBuilder()
+            MembersTestBuilder().run()
             RecordingReporter.forTest("TEST_RECEIVER_MEMBERS")
         }
 
         assertEquals("Name from the test", reporter.step("TEST_RECEIVER_MEMBERS.01.01")?.name)
+    }
+
+    // --- The phase of the execution of the scenario ---
+
+    @Test
+    fun atomicStepBeforeTheStartOfTheRunIsForbidden() {
+        val test = scenarioBuilder("TEST_BEFORE_RUN_ATOMIC") {
+            step("01", passed("Step"))
+        }
+
+        val error = assertFailsWith<IllegalStateException> { test.step("01", passed("Step")) }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
+    }
+
+    @Test
+    fun compositeStepBeforeTheStartOfTheRunIsForbidden() {
+        val test = scenarioBuilder("TEST_BEFORE_RUN_COMPOSITE") { }
+
+        val error = assertFailsWith<IllegalStateException> {
+            test.step("01", "Block") { }
+        }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
+    }
+
+    @Test
+    fun beforeBeforeTheStartOfTheRunIsForbidden() {
+        val test = scenarioBuilder("TEST_BEFORE_RUN_BEFORE") { }
+
+        val error = assertFailsWith<IllegalStateException> {
+            test.before { step("01", passed("Step")) }
+        }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
+    }
+
+    @Test
+    fun afterBeforeTheStartOfTheRunIsForbidden() {
+        val test = scenarioBuilder("TEST_BEFORE_RUN_AFTER") { }
+
+        val error = assertFailsWith<IllegalStateException> {
+            test.after { step("01", passed("Step")) }
+        }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
+    }
+
+    @Test
+    fun atomicStepAfterTheEndOfTheRunIsForbidden() {
+        val test = withReporter {
+            val test = scenarioBuilder("TEST_AFTER_RUN_ATOMIC") { }
+            test.run()
+            test
+        }
+
+        val error = assertFailsWith<IllegalStateException> { test.step("01", passed("Step")) }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
+    }
+
+    @Test
+    fun compositeStepAfterTheEndOfTheRunIsForbidden() {
+        val test = withReporter {
+            val test = scenarioBuilder("TEST_AFTER_RUN_COMPOSITE") { }
+            test.run()
+            test
+        }
+
+        val error = assertFailsWith<IllegalStateException> {
+            test.step("01", "Block") { }
+        }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
+    }
+
+    @Test
+    fun beforeAfterTheEndOfTheRunIsForbidden() {
+        val test = withReporter {
+            val test = scenarioBuilder("TEST_AFTER_RUN_BEFORE") { }
+            test.run()
+            test
+        }
+
+        val error = assertFailsWith<IllegalStateException> {
+            test.before { step("01", passed("Step")) }
+        }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
+    }
+
+    @Test
+    fun afterAfterTheEndOfTheRunIsForbidden() {
+        val test = withReporter {
+            val test = scenarioBuilder("TEST_AFTER_RUN_AFTER") { }
+            test.run()
+            test
+        }
+
+        val error = assertFailsWith<IllegalStateException> {
+            test.after { step("01", passed("Step")) }
+        }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
+    }
+
+    @Test
+    fun helperCalledDuringCreationIsForbidden() {
+        val error = assertFailsWith<IllegalStateException> {
+            InitHelperTestBuilder()
+        }
+        assertTrue(
+            error.message!!.contains("override fun execute()"),
+            "The message must name execute(): ${error.message}"
+        )
     }
 }
 
@@ -364,10 +475,11 @@ private fun TestBuilder.extensionHelper(id: String) {
 }
 
 /** A test that calls its own member inside the lambda of a step, as the tests of the modules do. */
-private class MembersTestBuilder : TestBuilder("TEST_RECEIVER_MEMBERS", "Members of the test") {
+@TestCase(id = "TEST_RECEIVER_MEMBERS", name = "Members of the test")
+private class MembersTestBuilder : TestBuilder() {
     private fun helperName(): String = "Name from the test"
 
-    init {
+    override fun execute() {
         step("01", "Block") {
             step("01", passed(helperName()))
         }
@@ -375,8 +487,26 @@ private class MembersTestBuilder : TestBuilder("TEST_RECEIVER_MEMBERS", "Members
 }
 
 /** A test whose scenario is given by the constructor, so the test can check `this`. */
-private class ReceiverTestBuilder(id: String, scenario: TestBuilder.() -> Unit) : TestBuilder(id, "Test $id") {
-    init {
+private class ReceiverTestBuilder(id: String, private val scenario: TestBuilder.() -> Unit) :
+    TestBuilder(TestMetadata(id, "Test $id", emptyList(), emptyList(), ReceiverTestBuilder::class)) {
+    override fun execute() {
         scenario()
     }
+}
+
+/**
+ * A test that calls a helper while its object is being created, before the test starts: the helper
+ * comes to the same `step` method and gets the same prohibition.
+ */
+@TestCase(id = "TEST_INIT_HELPER", name = "Helper during creation")
+private class InitHelperTestBuilder : TestBuilder() {
+    /** The helper runs in the constructor of the test, before [run] is called. */
+    private val helperResult: Unit = initHelper(this)
+
+    override fun execute() = Unit
+}
+
+/** A helper that runs a step of the test it is given. */
+private fun initHelper(test: TestBuilder) {
+    test.step("01", passed("Step of the helper"))
 }
